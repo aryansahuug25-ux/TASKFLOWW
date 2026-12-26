@@ -9,6 +9,11 @@
     "dev": "node --watch server.js",
     "check": "node --check server.js && node --check public/script.js && node --check public/data.js"
   },
-  "engines": { "node": ">=18" },
-  "dependencies": { "express": "^4.21.2" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1",
+    "express": "^4.21.2"
+  }
 }

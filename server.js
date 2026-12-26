@@ -13,11 +13,25 @@ const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const ALLOWED_STATUS = new Set(['todo', 'in-progress', 'done']);
 const ALLOWED_PRIORITY = new Set(['low', 'medium', 'high']);
 
+// Use Redis when its credentials exist (on Vercel), otherwise local JSON files.
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+let redis = null;
+if (REDIS_URL && REDIS_TOKEN) {
+  const { Redis } = require('@upstash/redis');
+  redis = new Redis({ url: REDIS_URL, token: REDIS_TOKEN });
+}
+const redisKey = file => `taskflow:${path.basename(file, '.json')}`;
+
 app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 async function readCollection(file) {
+  if (redis) {
+    const items = await redis.get(redisKey(file));
+    return Array.isArray(items) ? items : [];
+  }
   await fs.mkdir(DATA_DIR, { recursive: true });
   try {
     const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
@@ -30,6 +44,10 @@ async function readCollection(file) {
 }
 
 async function writeCollection(file, items) {
+  if (redis) {
+    await redis.set(redisKey(file), items);
+    return;
+  }
   await fs.mkdir(DATA_DIR, { recursive: true });
   const temporaryFile = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   const payload = JSON.stringify(items, null, 2);
