@@ -1,0 +1,14 @@
+{
+  "name": "taskflow-pro",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A productivity dashboard with task management, Pomodoro focus timer and reports",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check public/script.js && node --check public/data.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.21.2" }
+}
