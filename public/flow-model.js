@@ -25,6 +25,10 @@ const FlowPlanner = (() => {
       'start running exercise|plan workout gym|daily walking habit|practice yoga|train for a race|fitness routine',
       ['Choose a manageable first session and a place', 'Set out any equipment you need', 'Block time on your calendar', 'Complete your first session at a comfortable pace', 'Record how it felt and choose the next date']
     ],
+    project: [
+      'finish my project|complete a semester project|break down my semester project|finish school project|submit college project|work on a group assignment|plan final year project|complete project deliverables',
+      ['List the requirements for {goal}', 'Mark what is finished and identify the biggest missing piece', 'Complete a first version of the missing piece', 'Check the result against each requirement', 'Package the files and confirm the submission deadline']
+    ],
     reading: [
       'read book|finish novel|study textbook chapter|catch up on reading|book reading habit',
       ['Mark the first and last pages to read', 'Divide the pages into short reading blocks', 'Read the first block without interruptions', 'Summarize the key idea in one sentence', 'Bookmark the next section']
@@ -34,7 +38,7 @@ const FlowPlanner = (() => {
       ['Set a date, budget and guest count', 'Shortlist two venues or meeting options', 'Confirm availability with key people', 'Send the invitation and track replies', 'Write a checklist for the day']
     ],
     study: [
-      'study for exam|prepare midterm test|revise chapter notes|learn math physics chemistry|practice homework problems|study course syllabus|quiz final revision|study for finals|prepare for upcoming exams|pass a difficult class|prepare for a test',
+      'create a study plan for tomorrow|make a study schedule|study for exam|prepare midterm test|revise chapter notes|learn math physics chemistry|practice homework problems|study course syllabus|quiz final revision|study for finals|prepare for upcoming exams|pass a difficult class|prepare for a test',
       ['List the topics you need for {goal}', 'Choose the weakest topic and work one example', 'Answer three practice questions without notes', 'Check mistakes and write a short recall sheet']
     ],
     software: [

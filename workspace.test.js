@@ -27,6 +27,9 @@ test('on-device assistant ranks urgent work and breaks down distinct tasks', () 
 test('Model2Vec routes new requests to appropriate workflows',()=>{
   const { infer } = require('./assistant-api');
   for (const [question,label] of [
+    ['Finish my project','project'],
+    ['Break down my semester project','project'],
+    ['Create a study plan for tomorrow','study'],
     ['Pass the calculus midterm','study'],
     ['Prepare for a coding interview','coding'],
     ['Build a portfolio website','portfolio'],
