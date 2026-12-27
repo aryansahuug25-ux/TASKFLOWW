@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta name="referrer" content="no-referrer" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#090d18" />
@@ -18,9 +19,12 @@
       <div class="brand"><span class="brand-symbol">T</span><span>taskflow<span class="brand-pro">PRO</span></span></div>
       <h1 id="accessTitle">Welcome back</h1>
       <p class="page-subtitle">Keep your tasks and focus history together across devices.</p>
+      <button id="google" class="button">Continue with Google</button>
+      <div class="divider">or use email</div>
       <form id="accessForm" method="post">
         <label class="form-label">Email<input id="email" type="email" autocomplete="username" maxlength="254" required></label>
         <label class="form-label">Password<input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required placeholder="At least 12 characters"></label>
+        <button id="forgot" type="button" class="text-button">Forgot password?</button>
         <p role="alert" id="accessError"></p>
         <button class="button button-primary" id="submitAccess">Sign in</button>
       </form>
@@ -46,7 +50,7 @@
     <main class="main-content">
       <header class="topbar">
         <div class="breadcrumb">WORKSPACE <span>/</span> <strong id="breadcrumbCurrent">Overview</strong></div>
-        <div class="topbar-actions"><span class="today-label" id="todayLabel"></span><button class="icon-action" id="themeButton" aria-label="Toggle theme" title="Toggle theme">☼</button><button class="button button-secondary" id="exit">Sign out</button></div>
+        <div class="topbar-actions"><span class="today-label" id="todayLabel"></span><button class="icon-action" id="themeButton" aria-label="Toggle theme" title="Toggle theme">☼</button><button id="account" hidden class="button button-secondary">Account</button><button class="button button-secondary" id="exit">Sign out</button></div>
       </header>
 
       <section class="page-view active" id="overviewView">
@@ -121,6 +125,28 @@
 
   <dialog id="taskDialog" class="task-dialog"><form id="taskForm"><div class="dialog-heading"><div><p class="eyebrow">TASK DETAILS</p><h2 id="dialogTitle">Create a task</h2></div><button type="button" class="dialog-close" id="closeDialog" aria-label="Close dialog">×</button></div><input type="hidden" id="taskId" /><label class="form-label">Task title<input id="taskTitle" maxlength="100" required placeholder="e.g. Finish portfolio project" /></label><label class="form-label">Description<textarea id="taskDescription" rows="3" maxlength="500" placeholder="Add a little context…"></textarea></label><div class="form-row"><label class="form-label">Due date<input id="taskDue" type="date" /></label><label class="form-label">Priority<select id="taskPriority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label></div><label class="form-label">Status<select id="taskStatus"><option value="todo">To do</option><option value="in-progress">In progress</option><option value="done">Completed</option></select></label><p class="form-error" id="formError" role="alert"></p><div class="dialog-actions"><button type="button" class="button button-secondary" id="cancelDialog">Cancel</button><button type="submit" class="button button-primary" id="saveTaskButton">Save task</button></div></form></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog class="task-dialog security" id="security">
+    <div class="dialog-heading"><h2>Account settings</h2><button class="dialog-close" aria-label="Close settings" data-dismiss>×</button></div>
+    <p id="accountLabel"></p>
+    <button class="button button-secondary" id="linkGoogle">Link Google</button>
+    <h3>One-time recovery code</h3>
+    <p>Save this code in a password manager. Generating a new code replaces your previous one.</p>
+    <button class="button button-primary" id="generateCode">Generate recovery code</button>
+    <output id="privateCode"></output><p role="status" id="securityStatus"></p>
+  </dialog>
+  <dialog class="task-dialog security" id="recovery">
+    <div class="dialog-heading"><h2 id="resetHeading">Forgot password?</h2><button class="dialog-close" aria-label="Close recovery" data-dismiss>×</button></div>
+    <p id="resetInstructions"></p>
+    <form id="recoveryForm" method="post">
+      <label class="form-label">Account email<input type="email" id="resetEmail" autocomplete="username" required maxlength="254"></label>
+      <label class="form-label" id="codeField">Recovery code<input id="resetCode" autocomplete="off" maxlength="32" required></label>
+      <label class="form-label" id="newField">New password<input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" required placeholder="At least 12 characters"></label>
+      <p role="status" id="resetStatus"></p>
+      <button class="button button-primary" id="resetSubmit">Send email link</button>
+      <button type="button" class="text-button" id="useCode">Use a saved recovery code</button>
+    </form>
+  </dialog>
+  <script src="access.js"></script>
   <script src="data.js"></script><script src="planner.js"></script><script src="script.js"></script>
 </body>
 </html>

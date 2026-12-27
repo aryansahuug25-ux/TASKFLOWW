@@ -440,6 +440,7 @@ async function initialize() {
 let workspace;
 async function openWorkspace(user) {
   workspace = user?.id;
+  accountOptions(user);
   state.storageMode = user ? 'api' : 'local';
   $('#gate').hidden = true;
   $('#accessForm').reset();
@@ -501,13 +502,15 @@ async function boot() {
   try {
     if (location.protocol === 'file:') throw new Error();
     const current = await request('/me', { signal: AbortSignal.timeout(8000) });
-    if (current?.id) return openWorkspace(current);
-    if (current !== null) throw new Error();
+    if (current?.id && !emailProof) return openWorkspace(current);
+    if (!emailProof && current !== null) throw new Error();
   } catch {
     error.textContent = 'Accounts unavailable. Start the TaskFlow server and refresh, or use guest mode.';
     submit.disabled = toggle.disabled = true;
+    $('#google').disabled = $('#forgot').disabled = true;
   }
   $('#gate').hidden = false;
+  setupAccess();
 }
 
 window.addEventListener('storage', e => {

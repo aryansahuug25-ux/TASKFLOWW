@@ -9,6 +9,8 @@ const { once } = require('node:events');
 test('accounts isolate concurrent tasks and sessions and revoke access on logout', async t => {
   const dir = fs.mkdtempSync(path.join(__dirname, 'test-data-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'public'));
+  fs.copyFileSync('public/firebase.json', path.join(dir, 'public/firebase.json'));
   fs.copyFileSync('accounts.js', path.join(dir, 'accounts.js'));
   fs.copyFileSync('server.js', path.join(dir, 'server.js'));
   for (const key of ['UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) delete process.env[key];
@@ -20,7 +22,7 @@ test('accounts isolate concurrent tasks and sessions and revoke access on logout
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + route, {
       method, body: JSON.stringify(body), headers: { ...(cookie ? { cookie } : {}), 'Content-Type': 'application/json' }
     });
-    if (route === 'register' && response.ok) cookie = response.headers.get('set-cookie').split(';')[0];
+    if (['register', 'login', 'google'].includes(route) && response.ok) cookie = response.headers.get('set-cookie').split(';')[0];
     assert.equal(response.status, status);
     if (status !== 204) return response.json();
   };
@@ -63,6 +65,43 @@ test('accounts isolate concurrent tasks and sessions and revoke access on logout
   cookie = original;
   assert.equal((await api('tasks')).length, 11);
   assert.equal((await api('sessions')).length, 12);
+  const { code } = await api('recovery-code', 'POST', {});
+  const reset = { email: 'test@example.org', password: 'replacement-password', code };
+  await api('reset', 'POST', { ...reset, code: '0'.repeat(32) }, 400);
+  await api('reset', 'POST', reset);
+  await api('reset', 'POST', reset, 400);
+  await api('tasks', 'GET', undefined, 401);
+  await api('login', 'POST', { email: reset.email, password: 'test-only-password' }, 401);
+  await api('login', 'POST', reset);
+  await api('google', 'POST', { token: 'invalid' }, 401);
+  const firebase = require('firebase-admin/auth').getAuth();
+  const identity = { uid: 'test-uid', email: reset.email, email_verified: true,
+    auth_time: Date.now()/1000, firebase: { sign_in_provider: 'google.com' } };
+  const verify = firebase.verifyIdToken;
+  firebase.verifyIdToken = async () => identity;
+  t.after(() => { firebase.verifyIdToken = verify; });
+  await api('google', 'POST', { token: 'test' }, 409);
+  await api('link-google', 'POST', { token: 'test' });
+  await api('google', 'POST', { token: 'test' });
+  assert.equal((await api('tasks')).length, 11);
+  identity.firebase.sign_in_provider = 'password';
+  await api('google', 'POST', { token: 'test' }, 401);
+  const realFetch = global.fetch;
+  t.after(() => { global.fetch = realFetch; });
+  global.fetch = async (url, options) => {
+    if (!url.startsWith('https://identitytoolkit.googleapis.com/')) return realFetch(url, options);
+    const input = JSON.parse(options.body);
+    if (url.includes('sendOobCode')) {
+      assert.equal(input.requestType, 'EMAIL_SIGNIN');
+      assert.equal(input.email, reset.email);
+      return { ok: true };
+    }
+    return { ok: input.oobCode === 'email-proof', json: async () => ({email: reset.email}) };
+  };
+  await api('forgot', 'POST', { email: reset.email });
+  await api('reset', 'POST', { ...reset, oobCode: 'expired' }, 400);
+  await api('reset', 'POST', { ...reset, oobCode: 'email-proof' });
+  await api('tasks', 'GET', undefined, 401);
 });
 
 test('a pending focus save cannot duplicate or reset a new timer', async () => {

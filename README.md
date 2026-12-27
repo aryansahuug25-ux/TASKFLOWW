@@ -8,7 +8,10 @@ A full-stack productivity dashboard built with semantic HTML, modern CSS, vanill
 - Create an account with an email and a password of 12 to 256 characters, or continue as a guest.
 - Each account has its own tasks, focus sessions and reports. Sign out using the top bar.
 - Guest data remains in the browser profile, including previous offline data. Avoid guest mode on shared devices.
-- Email addresses are identifiers only. Email verification and password recovery are not implemented.
+- Sign in with Google or link a matching Google identity from Account after signing in with a password.
+- Forgot password sends a Firebase email sign-in link. Enter your account email and new password after opening the link. You can also generate a single-use backup code from Account.
+- Successful resets revoke active TaskFlow sessions and the previous backup code.
+- Firebase public web configuration lives in public/firebase.json. For another deployment, configure Google and email-link authentication, authorize the new hostname and update the recovery URL in accounts.js. No private service-account key is required.
 
 ### Tasks
 - Create, edit, complete and delete tasks

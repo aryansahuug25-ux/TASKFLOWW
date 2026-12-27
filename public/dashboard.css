@@ -94,3 +94,14 @@ body.light-theme { --accent:#643dde; --tile:#f3f2fb; --bg:#f4f4fb; --surface:whi
 .light-theme .mode-button:not(.active){color:#55617a}
 .hero h1,.hero p {text-shadow:0 2px 8px #100b3275}
 @media(max-width:760px){.hero:after{background:linear-gradient(90deg,#151431cf,transparent 95%)}}
+
+#google{background:#fff;color:#202137;margin:22px 0 15px}
+.divider{display:flex;align-items:center;gap:12px;color:#a9b6cc;font-size:12px}
+.divider::before,.divider::after{content:"";height:1px;background:#343b52;flex:1}
+#accessForm{margin-top:14px}
+#forgot{width:auto;margin:-5px 0 8px auto;padding:5px 0}
+.security{max-width:420px;line-height:1.55;overflow-wrap:anywhere}
+.security p{color:var(--soft)}
+.security button.text-button{display:block;margin:14px auto 0}
+#privateCode:not(:empty){display:block;margin:15px 0;background:var(--tile);padding:10px;font:14px monospace;user-select:all}
+@media(max-width:540px){.topbar-actions .button{padding:9px;font-size:11px}.breadcrumb{font-size:0}.breadcrumb span{display:none}.breadcrumb strong{font-size:11px}}
