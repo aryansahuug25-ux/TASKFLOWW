@@ -1,0 +1,133 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { once } = require('node:events');
+
+test('accounts isolate concurrent tasks and sessions and revoke access on logout', async t => {
+  const dir = fs.mkdtempSync(path.join(__dirname, 'test-data-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.copyFileSync('accounts.js', path.join(dir, 'accounts.js'));
+  fs.copyFileSync('server.js', path.join(dir, 'server.js'));
+  for (const key of ['UPSTASH_REDIS_REST_URL', 'KV_REST_API_URL']) delete process.env[key];
+  const server = require(path.join(dir, 'server.js')).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  let cookie;
+  const api = async (route, method = 'GET', body, status = 200) => {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + route, {
+      method, body: JSON.stringify(body), headers: { ...(cookie ? { cookie } : {}), 'Content-Type': 'application/json' }
+    });
+    if (route === 'register' && response.ok) cookie = response.headers.get('set-cookie').split(';')[0];
+    assert.equal(response.status, status);
+    if (status !== 204) return response.json();
+  };
+  await api('register', 'POST', { email: 'test@example.org', password: 'test-only-password' });
+  const batch = fn => Promise.all(Array.from({ length: 12 }, (_, i) => fn(i)));
+  const created = await batch(i => api('tasks', 'POST', { title: String(i) }, 201));
+  assert.equal((await api('tasks')).length, created.length);
+  const route = 'tasks/' + created[0].id;
+  await Promise.all([
+    api(route, 'PATCH', { status: 'done' }),
+    api(route, 'PATCH', { priority: 'high' }),
+    api('tasks/' + created[1].id, 'DELETE', undefined, 204)
+  ]);
+  const tasks = await api('tasks');
+  assert.equal(tasks.length, 11);
+  const edited = tasks.find(task => task.id === created[0].id);
+  assert.equal(edited.status, 'done');
+  assert.equal(edited.priority, 'high');
+  await batch(() => api('sessions', 'POST', {
+    startedAt: '2026-01-01T10:00Z', completedAt: '2026-01-01T10:25Z', durationMinutes: 25
+  }, 201));
+  assert.equal((await api('sessions')).length, 12);
+  const original = cookie;
+  const credentials = { email: 'second@example.org', password: 'second-test-password' };
+  cookie = null;
+  await api('tasks', 'GET', undefined, 401);
+  await api('sessions', 'GET', undefined, 401);
+  await api('register', 'POST', credentials);
+  const second = cookie;
+  assert.deepEqual(await api('tasks'), []);
+  assert.deepEqual(await api('sessions'), []);
+  await api(route, 'PATCH', { title: 'wrong workspace' }, 404);
+  await api(route, 'DELETE', undefined, 404);
+  await api('logout', 'POST', {}, 204);
+  cookie = second;
+  await api('tasks', 'GET', undefined, 401);
+  await api('login', 'POST', { ...credentials, password: 'incorrect-password' }, 401);
+  await api('login', 'POST', credentials);
+  await api('register', 'POST', { ...credentials, email: 'SECOND@example.org' }, 409);
+  cookie = original;
+  assert.equal((await api('tasks')).length, 11);
+  assert.equal((await api('sessions')).length, 12);
+});
+
+test('a pending focus save cannot duplicate or reset a new timer', async () => {
+  let finish;
+  let saves = 0;
+  const context = vm.createContext({
+    window: { addEventListener() {} }, document: { querySelector: () => ({ value: '' }) },
+    setInterval: () => 1, clearInterval() {},
+    save: () => { saves++; return new Promise(resolve => { finish = resolve; }); }
+  });
+  const run = code => vm.runInContext(code, context);
+  run(fs.readFileSync('public/script.js', 'utf8').replace(/boot\(\);\s*$/, ''));
+  run('paintTimer = loadData = showToast = () => {}; request = save; startTimer(); state.endAt = 0');
+  const pending = run('tickTimer()');
+  assert.equal(run('state.timerMode'), 'short');
+  run('startTimer(); tickTimer()');
+  finish();
+  await pending;
+  assert.equal(saves, 1);
+  assert.equal(run('state.running'), true);
+});
+
+test('Redis retries a conflicting create against the latest snapshot', async t => {
+  const records = new Map();
+  let attempts = 0;
+  const mock = require('node:http').createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const execute = command => {
+      const [op, , , , expected, next] = command;
+      const key = command.length === 2 ? command[1] : command[3];
+      let raw = records.get(key) ?? null;
+      if (op.toLowerCase() === 'get') {
+        const encoded = req.headers['upstash-encoding'] === 'base64';
+        return { result: raw && encoded ? Buffer.from(raw).toString('base64') : raw };
+      }
+      if (op.toLowerCase() !== 'eval') return { error: 'Unexpected command' };
+      if (key.includes('tasks-') && ++attempts === 1) {
+        records.set(key, '[{"title":"another writer"}]');
+        return { result: 0 };
+      }
+      if (expected !== (raw ?? '')) return { result: 0 };
+      records.set(key, next);
+      return { result: 1 };
+    };
+    const input = JSON.parse(body);
+    res.end(JSON.stringify(Array.isArray(input[0]) ? input.map(execute) : execute(input)));
+  }).listen(0, '127.0.0.1');
+  await once(mock, 'listening');
+  t.after(() => mock.close());
+  process.env.UPSTASH_REDIS_REST_URL = 'http://127.0.0.1:' + mock.address().port;
+  process.env.UPSTASH_REDIS_REST_TOKEN = 'test';
+  const server = require('./server').listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/';
+  const signup = await fetch(base + 'register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'redis@example.org', password: 'test-only-password' })
+  });
+  const cookie = signup.headers.get('set-cookie').split(';')[0];
+  const response = await fetch(base + 'tasks', {
+    method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: '{"title":"new"}'
+  });
+  assert.equal(response.status, 201);
+  assert.equal(attempts, 2);
+  assert.deepEqual(JSON.parse(records.get([...records.keys()].find(k => k.includes('tasks-')))).map(item => item.title), ['another writer', 'new']);
+});

@@ -4,6 +4,12 @@ A full-stack productivity dashboard built with semantic HTML, modern CSS, vanill
 
 ## Features
 
+### Accounts
+- Create an account with an email and a password of 12 to 256 characters, or continue as a guest.
+- Each account has its own tasks, focus sessions and reports. Sign out using the top bar.
+- Guest data remains in the browser profile, including previous offline data. Avoid guest mode on shared devices.
+- Email addresses are identifiers only. Email verification and password recovery are not implemented.
+
 ### Tasks
 - Create, edit, complete and delete tasks
 - Due dates, priority levels and task statuses
@@ -56,6 +62,10 @@ Do not open `public/index.html` directly or use Live Server. The frontend calls 
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/api/health` | Server health check |
+| POST | /api/register | Create account and sign in |
+| POST | /api/login | Sign in with email and password |
+| GET | /api/me | Current account or null |
+| POST | /api/logout | Revoke current session |
 | GET | `/api/tasks` | List tasks |
 | POST | `/api/tasks` | Create a task |
 | PATCH | `/api/tasks/:id` | Update selected task fields |
@@ -65,7 +75,11 @@ Do not open `public/index.html` directly or use Live Server. The frontend calls 
 
 ## Data storage
 
-The server creates `data/tasks.json` and `data/sessions.json` automatically. This file-based storage is suitable for a local portfolio demo, not concurrent multi-user production deployment. For a deployed multi-user app, add authentication and migrate persistence to MongoDB or PostgreSQL.
+Run npm test for local regression checks. Use a session cookie on task and session routes and send JSON for mutations.
+
+Local development uses private files under data/ with one server process. Keep this directory out of source control and backups accessible only to the operator. Existing shared tasks.json and sessions.json or their Redis equivalents remain untouched and are never assigned automatically. Back up that data before upgrading.
+
+For deployment use HTTPS, NODE_ENV=production and persistent Upstash storage (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN). Sessions expire after seven days, with up to ten active sessions per account. Sign-out revokes the current session. The built-in sign-in and registration limiter runs per process. Configure shared rate limiting at the hosting edge before scaling across instances. Test Redis with a staging database before release.
 
 ## Notes
 

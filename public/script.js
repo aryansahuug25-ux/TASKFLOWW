@@ -122,29 +122,16 @@ function localRequest(path, options = {}) {
   throw new Error('Unsupported local action.');
 }
 
-async function detectApiAvailable() {
-  if (window.location.protocol === 'file:') return false;
-  try {
-    const response = await fetch(`${APP_CONFIG.apiBase}/health`, { cache: 'no-store' });
-    if (!response.ok) return false;
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) return false;
-    const data = await response.json();
-    return data?.status === 'ok';
-  } catch {
-    return false;
-  }
-}
-
 async function request(path, options = {}) {
   if (state.storageMode === 'local') {
     return localRequest(path, options);
   }
   const response = await fetch(`${APP_CONFIG.apiBase}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+    headers: { 'Content-Type': 'application/json', ...(workspace ? { 'X-Workspace': workspace } : {}), ...(options.headers || {}) }
   });
   const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (response.status === 401 && workspace) location.reload();
   if (!response.ok) throw new Error(payload?.error || `Request failed (${response.status}).`);
   return payload;
 }
@@ -412,6 +399,7 @@ function startTimer() {
 }
 function resetTimer() { stopTimerInterval(); state.running = false; state.remainingSeconds = MODES[state.timerMode] * 60; state.startedAt = null; state.endAt = null; paintTimer(); }
 async function tickTimer() {
+  if (!state.running) return;
   state.remainingSeconds = Math.max(0, Math.ceil((state.endAt - Date.now()) / 1000));
   paintTimer();
   if (state.remainingSeconds > 0) return;
@@ -422,11 +410,11 @@ async function tickTimer() {
       taskId: $('#focusTask').value || $('#largeFocusTask').value || null,
       durationMinutes: MODES.focus, startedAt: state.startedAt, completedAt: new Date().toISOString(), mode: 'focus'
     };
+    setTimerMode('short');
     try {
       await request('/sessions', { method: 'POST', body: JSON.stringify(payload) });
       await loadData(); showToast('Focus session complete. Take a well-earned break!');
     } catch (error) { showToast(`Timer completed, but session could not be saved: ${error.message}`, 'error'); }
-    setTimerMode('short');
   } else {
     showToast('Break complete. Ready for another round?');
     setTimerMode('focus');
@@ -454,12 +442,82 @@ async function initialize() {
   $('#focusTask').addEventListener('change', event => { $('#largeFocusTask').value = event.target.value; });
   $('#largeFocusTask').addEventListener('change', event => { $('#focusTask').value = event.target.value; });
   paintTimer();
-  const apiAvailable = await detectApiAvailable();
-  state.storageMode = apiAvailable ? 'api' : 'local';
   await loadData();
-  if (state.storageMode === 'local') {
-    showToast('Running in offline mode — data is saved in your browser.');
-  }
 }
 
-initialize();
+let workspace;
+async function openWorkspace(user) {
+  workspace = user?.id;
+  state.storageMode = user ? 'api' : 'local';
+  $('#gate').hidden = true;
+  $('#accessForm').reset();
+  $('.app-shell').hidden = false;
+  $('#identity').textContent = user?.email || 'Guest';
+  $('#workspaceType').textContent = user ? 'Personal workspace' : 'This browser only';
+  $('.avatar').textContent = user ? user.email[0].toUpperCase() : 'G';
+  $('#exit').textContent = user ? 'Sign out' : 'Exit guest';
+  $('#exit').title = user?.email || 'Return to sign in';
+  $('#exit').onclick = async () => {
+    try {
+      if (user) await request('/logout', { method: 'POST', body: '{}' });
+      localStorage.setItem('taskflow_exit', String(Date.now()));
+    } catch (error) {
+      if (error.name !== 'SecurityError' && error.name !== 'QuotaExceededError') {
+        return showToast(error.message, 'error');
+      }
+    }
+    location.reload();
+  };
+  await initialize();
+}
+
+async function boot() {
+  const error = $('#accessError');
+  const submit = $('#submitAccess');
+  const toggle = $('#switchAccess');
+  const guest = $('#guest');
+  let registering = false;
+  guest.onclick = () => openWorkspace(null);
+  toggle.onclick = () => {
+    registering = !registering;
+    $('#accessTitle').textContent = registering ? 'Create your account' : 'Welcome back';
+    submit.textContent = registering ? 'Create account' : 'Sign in';
+    toggle.textContent = registering ? 'Already registered? Sign in' : 'Create an account';
+    $('#password').autocomplete = registering ? 'new-password' : 'current-password';
+    $('#password').value = '';
+    error.textContent = '';
+  };
+  $('#accessForm').onsubmit = async event => {
+    event.preventDefault();
+    submit.disabled = toggle.disabled = guest.disabled = true;
+    error.textContent = '';
+    try {
+      const user = await request(registering ? '/register' : '/login', {
+        method: 'POST', body: JSON.stringify({ email: $('#email').value, password: $('#password').value })
+      });
+      const current = await request('/me');
+      if (!current || current.id !== user.id) throw new Error('Enable cookies to continue.');
+      await openWorkspace(current);
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      submit.disabled = toggle.disabled = guest.disabled = false;
+    }
+  };
+  try {
+    if (location.protocol === 'file:') throw new Error();
+    const current = await request('/me', { signal: AbortSignal.timeout(8000) });
+    if (current?.id) return openWorkspace(current);
+    if (current !== null) throw new Error();
+  } catch {
+    error.textContent = 'Accounts unavailable. Start the TaskFlow server and refresh, or use guest mode.';
+    submit.disabled = toggle.disabled = true;
+  }
+  $('#gate').hidden = false;
+}
+
+window.addEventListener('storage', e => {
+  if (workspace && e.key === 'taskflow_exit') location.reload();
+});
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+boot();
