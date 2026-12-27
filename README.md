@@ -8,8 +8,9 @@ A full-stack productivity dashboard built with semantic HTML, modern CSS, vanill
 
 ### Ask Flow
 - Use **Plan my day** for coaching or **Break it down** for editable steps. You can also start from a task. Only checked steps are saved, after you review them.
-- Signed-in users can send a prompt to Vercel AI Gateway. The optional context switch adds up to five ranked task titles, priorities, due dates, open and overdue counts and focus statistics. The TaskFlow server stores usage counts only. Avoid entering sensitive information.
-- Guest mode and the on-device option use a local text classifier and templates. This also works when cloud requests fail.
+- Signed-in requests run on the TaskFlow server using [MinishLab Potion 8M](https://huggingface.co/minishlab/potion-base-8M). Only the entered prompt and mode are sent. Task ranking, deadlines, focus totals and time budgets are combined in the browser. Guest mode, the on-device switch and a server outage use the local classifier.
+- The server tokenizes with WordPiece, pools 256-dimensional embeddings and combines cosine similarity with character trigram matches. The three closest examples vote on a workflow. The planner then builds an editable checklist or time budget from curated actions. This is a retrieval-based assistant for English productivity requests. It does not generate open-ended chat.
+- Try **Plan my next 45 minutes** after adding two tasks. The coach uses 25 minutes for the first, a five-minute break, then 15 minutes for the second.
 
 ### Cross-device sync
 - Signed-in workspaces refresh every 20 seconds in visible tabs, on focus and reconnection, or when you click the sync indicator. A failed refresh leaves the last loaded view intact. Changes require a connection.
@@ -82,7 +83,7 @@ Do not open `public/index.html` directly or use Live Server. The frontend calls 
 | POST | /api/logout | Revoke current session |
 | GET | `/api/workspace` | Account tasks, completed focus sessions and storage backend |
 | POST | `/api/tasks/batch` | Save one to six validated tasks atomically |
-| POST | `/api/assistant` | Request a plan with mode, prompt and optional context |
+| POST | `/api/assistant` | Request a plan with mode and prompt |
 | GET | `/api/tasks` | List tasks |
 | POST | `/api/tasks` | Create a task |
 | PATCH | `/api/tasks/:id` | Update selected task fields |
@@ -94,13 +95,13 @@ For edits and deletes, send the task's quoted `updatedAt` value as `If-Match`. A
 
 ## Automated checks
 
-Run `npm run check` and `npm test`. Tests use temporary files, a Redis simulation and mocked AI responses. Set `TEST_MONGODB_URI=mongodb://127.0.0.1:27017` only with a disposable local MongoDB instance to include migration, parallel writes and quota checks. The test suite writes to the taskflow database. GitHub Actions runs the checks with a disposable MongoDB 8 service on pushes and pull requests.
+Run `npm run check` and `npm test`. Tests use temporary files, a Redis simulation and the bundled language model. Set `TEST_MONGODB_URI=mongodb://127.0.0.1:27017` only with a disposable local MongoDB instance to include migration and parallel writes. The test suite writes to the taskflow database. GitHub Actions runs the checks with a disposable MongoDB 8 service on pushes and pull requests.
 
 ## Data storage
 
 Set `MONGODB_URI` for the signed-in workspace store. The first read copies each account's existing tasks and sessions from the previous store into separate versioned documents in `taskflow.workspaces`. Concurrent writes retry when the version changes. Credentials and login sessions stay in the original store. When configured, a MongoDB error fails the request to prevent divergent writes. Original copies remain as migration snapshots. Export newer records from MongoDB before reverting storage.
 
-Cloud planning also requires MongoDB for the daily request limits (10 per account, 80 across the deployment, UTC). Use Vercel OIDC in production or a server-only `AI_GATEWAY_API_KEY` locally. Set `TASKFLOW_MODEL` to override the default model. Keep secrets out of public files and source control.
+The compressed language model ships in `models/potion.bin` under the MIT license in `models/LICENSE.txt`. No provider key, paid inference, or runtime model download is needed. To reproduce the file, run `node models/build.js`. The script downloads a pinned revision, verifies the weight checksum and converts each vector to signed 8-bit values with its own scale.
 
 Use a session cookie on task and session routes and send JSON for mutations.
 

@@ -12,6 +12,7 @@ test('accounts isolate concurrent tasks and sessions and revoke access on logout
   delete process.env.MONGODB_URI;
   for (const file of ['workspace-store.js', 'assistant-api.js']) fs.copyFileSync(file, path.join(dir, file));
   fs.mkdirSync(path.join(dir, 'public'));
+  fs.copyFileSync('public/flow-model.js', path.join(dir, 'public/flow-model.js'));
   fs.copyFileSync('public/firebase.json', path.join(dir, 'public/firebase.json'));
   fs.copyFileSync('accounts.js', path.join(dir, 'accounts.js'));
   fs.copyFileSync('server.js', path.join(dir, 'server.js'));

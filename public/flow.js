@@ -4,7 +4,6 @@ function setupFlow() {
   const panel = $('#flowPanel');
   const input = $('#flowInput');
   const cloud = $('#useCloud');
-  const share = $('#sharePlan');
   const status = $('#flowStatus');
   const result = $('#flowResult');
   const submit = $('#planSubmit');
@@ -14,11 +13,10 @@ function setupFlow() {
   $('#cloudChoice').hidden = !workspace;
 
   function privacy() {
-    $('#shareChoice').hidden = !cloud.checked || mode !== 'coach';
     $('#aiPrivacy').textContent = !cloud.checked
-      ? 'On-device suggestions use a small text classifier and planning templates. ' + (workspace ? 'Your question stays here.' : 'Sign in for cloud AI.')
-      : 'Sending shares your prompt' + (share.checked && mode === 'coach' ? ', up to five task titles, dates, priorities and focus totals' : '') +
-        ' with Vercel AI Gateway and its model provider. Leave out sensitive details.';
+      ? 'On-device suggestions use a small text classifier and planning templates. ' + (workspace ? 'Your question stays here.' : 'Sign in for semantic matching.')
+      : 'TaskFlow’s own language model matches your request to a plan.' +
+        ' It receives only your question. Task ranking and progress are calculated in this browser.';
   }
   function resetOutput() {
     generation++;
@@ -33,13 +31,12 @@ function setupFlow() {
     resetOutput();
     mode = next;
     const coach = mode === 'coach';
-    share.checked = false;
     input.value = value;
     input.placeholder = coach ? 'I have 45 minutes. How should I use them?' : 'Build a portfolio website';
     $('#flowLabel').textContent = coach ? 'Ask a productivity question' : 'Describe one task or goal';
     submit.textContent = coach ? '✦ Get advice' : '✦ Suggest steps';
     $$('[data-plan]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.plan === mode)));
-    const examples = coach ? ['What should I do first?', 'How can I focus?', 'Review my progress'] :
+    const examples = coach ? ['Plan my next 45 minutes', 'How can I focus?', 'Review my progress'] :
       ['Prepare for a coding interview', 'Study for finals'];
     $('#flowExamples').replaceChildren(...examples.map(example => {
       const b = document.createElement('button');
@@ -65,7 +62,7 @@ function setupFlow() {
     const button = e.target.closest('[data-breakdown]');
     if (button) open(getTask(button.dataset.breakdown));
   });
-  cloud.onchange = share.onchange = () => { resetOutput(); privacy(); };
+  cloud.onchange = () => { resetOutput(); privacy(); };
   input.oninput = resetOutput;
   $('#editRequest').onclick = () => {
     resetOutput();
@@ -78,7 +75,21 @@ function setupFlow() {
     $('#editRequest').hidden = false;
     result.hidden = false;
     status.textContent = source;
-    $('#flowAnswer').textContent = plan.answer;
+    const answer = $('#flowAnswer');
+    answer.replaceChildren(...plan.answer.split('\n').map(line => {
+      const row = document.createElement('span');
+      const block = /^(\d+ min) · (.+)$/.exec(line);
+      if (block) {
+        row.className = 'time-block';
+        const duration = document.createElement('strong');
+        duration.textContent = block[1];
+        if (block[2] === 'Take a screen break') row.classList.add('rest-block');
+        const activity = document.createElement('span');
+        activity.textContent = block[2];
+        row.append(duration,activity);
+      } else row.textContent = line;
+      return row;
+    }));
     $('#flowSteps').hidden = !plan.steps.length;
     $('#draftSteps').replaceChildren(...plan.steps.map((line,index) => {
       const row = document.createElement('div');
@@ -112,12 +123,13 @@ function setupFlow() {
       top: FlowPlanner.rank(state.tasks, today).map(({title,priority,dueDate})=>({title,priority,dueDate}))
     };
     if (!cloud.checked) return show(FlowPlanner.plan(mode,prompt,stats),'On-device plan');
-    const context = mode === 'coach' && share.checked ? JSON.stringify(stats).slice(0,1000) : '';
     submit.disabled = true;
     status.textContent = 'Working on your plan…';
     try {
-      const plan = await accessPost('/assistant',{mode,prompt,context});
-      if (ticket === generation) show(plan,'Cloud AI · Check suggestions before using them');
+      const plan = await accessPost('/assistant',{mode,prompt});
+      if (ticket !== generation) return;
+      const result = mode === 'coach' ? FlowPlanner.plan(mode,prompt,stats,plan.intent) : plan;
+      show(result,'TaskFlow AI · '+plan.intent.charAt(0).toUpperCase()+plan.intent.slice(1));
     } catch (err) {
       if (ticket === generation) show(FlowPlanner.plan(mode,prompt,stats),err.message + ' Showing on-device suggestions.');
     } finally {

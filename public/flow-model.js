@@ -5,20 +5,48 @@
 // trigrams let related words ("study"/"studying") share features.
 const FlowPlanner = (() => {
   const workflows = {
+    portfolio: [
+      'build a portfolio website|display my work online|showcase my projects|create a personal homepage|design a portfolio site|launch developer portfolio',
+      ['Choose two projects with a working demo or screenshots', 'Write a one-line bio and your target role', 'Describe your contribution and result for each project', 'Build the homepage with project cards and a contact link', 'Check mobile layout and links, then publish the site']
+    ],
+    coding: [
+      'practice coding interview|prepare for a coding interview|technical interview algorithms|leetcode algorithms|solve data structures problems|technical coding round|competitive programming|DSA practice',
+      ['Pick one topic and a practice problem', 'Write two sample cases and one edge case', 'Explain a simple solution and its runtime aloud', 'Code a faster solution in a timed round', 'Run the examples and write down one mistake to revisit']
+    ],
+    presentation: [
+      'prepare a presentation|give a talk|present my findings to the class|create slides|practice a speech|pitch deck|seminar public speaking',
+      ['Write one takeaway for your audience', 'Outline the opening, three examples and a closing question', 'Create one slide for each point', 'Rehearse with a timer and cut the longest section', 'Check the slides and save a PDF backup']
+    ],
+    resume: [
+      'update resume cv|make my CV|write cover letter|improve my resume|tailor resume to internship|job application materials',
+      ['Highlight three skills in the job description', 'Choose the projects that best demonstrate those skills', 'Write a result and a number for each project', 'Proofread dates, contact details and links', 'Export a PDF and check the formatting']
+    ],
+    fitness: [
+      'start running exercise|plan workout gym|daily walking habit|practice yoga|train for a race|fitness routine',
+      ['Choose a manageable first session and a place', 'Set out any equipment you need', 'Block time on your calendar', 'Complete your first session at a comfortable pace', 'Record how it felt and choose the next date']
+    ],
+    reading: [
+      'read book|finish novel|study textbook chapter|catch up on reading|book reading habit',
+      ['Mark the first and last pages to read', 'Divide the pages into short reading blocks', 'Read the first block without interruptions', 'Summarize the key idea in one sentence', 'Bookmark the next section']
+    ],
+    event: [
+      'organize a party|plan a birthday dinner|arrange a meeting|organize a workshop|host an event|coordinate a group meetup',
+      ['Set a date, budget and guest count', 'Shortlist two venues or meeting options', 'Confirm availability with key people', 'Send the invitation and track replies', 'Write a checklist for the day']
+    ],
     study: [
-      'study for exam|prepare midterm test|revise chapter notes|learn math physics chemistry|practice homework problems|study course syllabus|quiz final revision',
+      'study for exam|prepare midterm test|revise chapter notes|learn math physics chemistry|practice homework problems|study course syllabus|quiz final revision|study for finals|prepare for upcoming exams|pass a difficult class|prepare for a test',
       ['List the topics you need for {goal}', 'Choose the weakest topic and work one example', 'Answer three practice questions without notes', 'Check mistakes and write a short recall sheet']
     ],
     software: [
-      'build website app|create a software project|implement api feature|add login authentication|fix code bug|develop react portfolio|program javascript python|deploy backend database',
-      ['Define a passing user scenario for {goal}', 'Sketch the inputs, output and error cases', 'Build the smallest working path', 'Test success and failure with sample data', 'Document how to run and verify the change']
+      'build a website|build a web app|create website|create a software project|implement api feature|add login authentication|fix code bug|develop react portfolio|program javascript python|deploy backend database',
+      ['Write a user story for {goal}', 'Sketch the inputs, output and error cases', 'Build the smallest working path', 'Test success and failure with sample data', 'Document how to run and verify the change']
     ],
     interview: [
-      'apply for internship|submit job application|update cv resume|prepare technical interviews|practice coding interview|career placement|job search',
+      'apply for internship|submit job application|prepare for job interview|hr interview|career placement|job search',
       ['Pick the target role for {goal}', 'Match three requirements to your projects', 'Draft a 60-second story about a result', 'Rehearse one likely question and refine the answer', 'Check your links and set the next follow-up']
     ],
     writing: [
-      'write article blog|write essay|research paper report|finish thesis document|draft assignment|submit proposal|prepare presentation slides',
+      'write article blog|write essay|research paper report|finish thesis document|draft assignment|submit proposal',
       ['Write the main point of {goal}', 'Collect three examples or sources', 'Outline the opening, evidence and conclusion', 'Draft one section without editing', 'Read through and tighten the wording']
     ],
     design: [
@@ -34,7 +62,7 @@ const FlowPlanner = (() => {
       ['Clear one distraction from your desk', 'Write the first tiny action for {goal}', 'Work on it for five minutes', 'Pause and decide what to keep doing']
     ],
     schedule: [
-      'plan my day|what should i do first|organize my priorities|how to schedule time|next important tasks|prioritize workload|what is overdue',
+      'plan my day|what should i do first|organize my priorities|how to schedule time|next important tasks|prioritize workload|what is overdue|i have 45 minutes how should i use them|choose the next task|organise my day|how to use my time',
       ['Write a concrete outcome for {goal}', 'Identify the most urgent dependency', 'Block 25 minutes for the first action', 'Check progress and reschedule any remaining work']
     ],
     review: [
@@ -54,13 +82,14 @@ const FlowPlanner = (() => {
     return result;
   };
   const examples = Object.entries(workflows).flatMap(([label,[phrases]]) =>
-    phrases.split('|').map(phrase => ({ label, features: vector(phrase) })));
+    phrases.split('|').map(phrase => ({ label, phrase, features: vector(phrase) })));
 
-  function classify(text) {
+  function classify(text, semantic) {
     const query = vector(text);
-    const scores = examples.map(({label, features}) => {
+    const scores = examples.map(({label, features},index) => {
       let score = 0;
       for (const [k,v] of features) score += (query.get(k) || 0) * v;
+      if (semantic) score = .68*semantic[index].score + .32*score;
       return { label, score };
     }).sort((a,b) => b.score - a.score);
     const votes = new Map();
@@ -77,23 +106,59 @@ const FlowPlanner = (() => {
       (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0,5);
   }
 
-  function plan(mode, prompt, stats) {
-    const label = classify(prompt);
-    const first = stats.top[0];
-    const target = (mode === 'coach' && first ? first.title : prompt).slice(0,54);
-    const steps = workflows[label][1].map(step=>step.replace('{goal}',()=>target).slice(0,100));
-    if (mode === 'breakdown') return {answer:'Start with the first step, then check what is still needed. Edit or remove any steps below.',steps};
+  function timeBudget(text) {
+    if (/\bhalf an hour\b/i.test(text)) return 30;
+    text = text.replace(/\b(one|an) hour\b/i, '1 hour').replace(/\btwo hours\b/i,'2 hours');
+    const hours = text.match(/\b(\d{1,2}(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?=\b|\d)/i);
+    const minutes = text.match(/(?:^|[^\d.])(\d{1,3})\s*(?:minutes?|mins?|m)\b/i);
+    const total = Math.round(Number(hours?.[1] || 0)*60 + Number(minutes?.[1] || 0));
+    return total>0 && total<=720 ? total : 0;
+  }
+
+  function timeline(total, items) {
+    const lines = [];
+    let remaining = total;
+    let n = 0;
+    while (remaining>0 && n<items.length) {
+      const block = Math.min(25,remaining);
+      lines.push(block+' min · '+items[n++]);
+      remaining -= block;
+      if (remaining>=10 && n<items.length) {
+        lines.push('5 min · Take a screen break');
+        remaining -= 5;
+      }
+    }
+    if (remaining>0) lines.push(remaining+' min · Review progress and repeat the most useful block as needed');
+    return lines.join('\n');
+  }
+
+  function plan(mode, prompt, stats, label=classify(prompt)) {
+    const first = stats.top?.[0];
+    const target = prompt.length<=54 ? prompt : prompt.slice(0,51).trimEnd()+'…';
+    const steps = workflows[label][1].map(step=>step.replace('{goal}',()=> '“'+target+'”').slice(0,100));
+    const budget = timeBudget(prompt);
+    if (mode === 'breakdown') {
+      const answer = budget ? 'Start with this '+budget+'-minute plan.\n'+timeline(budget,steps) :
+        'Here’s a starting point for “'+target+'”. Keep the steps that fit your goal.';
+      return {answer,steps};
+    }
+    if (!stats.top) return {answer:budget ? timeline(budget,steps) : steps[0],steps};
     const left = Math.max(0,stats.goal-stats.minutes);
     const progress = 'You’ve focused for ' + stats.minutes + ' of ' + stats.goal + ' min today. ' +
-      (left ? 'That leaves ' + Math.ceil(left/25) + ' focus blocks to hit your goal.' : 'You’ve reached your focus goal.');
+      (left ? 'That leaves ' + left + ' min to hit your goal.' : 'You’ve reached your focus goal.');
     if (label === 'review') return {answer:progress+' You have '+stats.open+' open tasks and '+stats.overdue+' overdue.',steps:[]};
-    if (label === 'focus') return {answer:'Try a five-minute start'+(first?' on “'+first.title+'”':'')+'. Silence notifications and keep only one tab open. '+progress,steps:[]};
+    if (label === 'focus') return {answer:'Try a '+Math.min(5,budget||5)+'-minute start'+(first?' on “'+first.title+'”':'')+'. Silence notifications and keep only one tab open. '+progress,steps:[]};
     if (label === 'schedule') {
-      const sequence = stats.top.slice(0,3).map((task,i)=>(i+1)+'. '+task.title+' · '+task.priority+' priority'+(task.dueDate?' · due '+task.dueDate:'')).join('\n');
-      return {answer:sequence ? 'Start with due dates and priority. Give each item one 25-minute block, then reassess.\n'+sequence+'\n'+progress : 'No open tasks yet. Enter a goal in Break it down to create your first plan. '+progress,steps:[]};
+      const priorities = stats.top.map(task=>task.title+' · '+task.priority+' priority'+(task.dueDate?' · due '+task.dueDate:''));
+      if (!priorities.length) return {answer:'You have no open tasks. Use Break it down to turn a goal into a plan. '+progress,steps:[]};
+      const sequence = budget ? 'Your next '+budget+' minutes\n'+timeline(budget,priorities) :
+        'Start with due dates and priority. Give each item one 25-minute block, then reassess.\n'+priorities.slice(0,3).map((s,i)=>(i+1)+'. '+s).join('\n');
+      return {answer:sequence+'\n'+progress,steps:[]};
     }
-    return {answer:'Try this approach. Focus on a single step before moving on.',steps};
+    const answer = budget ? 'Your next '+budget+' minutes\n'+timeline(budget,steps) :
+      'Start here — '+steps[0]+'. Check your progress after one focus block.';
+    return {answer,steps};
   }
-  return { plan, rank, classify };
+  return { plan, rank, classify, examples, timeBudget };
 })();
 if (typeof module !== 'undefined') module.exports = FlowPlanner;

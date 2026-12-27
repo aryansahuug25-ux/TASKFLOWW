@@ -178,7 +178,7 @@ app.get('/api/workspace', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-require('./assistant-api')(app, store);
+require('./assistant-api')(app);
 
 function checkVersion(req, task) {
   const expected = req.get('If-Match');

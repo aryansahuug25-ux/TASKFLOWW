@@ -24,24 +24,38 @@ test('on-device assistant ranks urgent work and breaks down distinct tasks', () 
   assert.match(a.steps.join(' '),/website/);
 });
 
-test('AI response validation rejects empty output and limits generated drafts',async t=>{
-  const { generate } = require('./assistant-api');
-  const original = global.fetch;
-  t.after(()=>{global.fetch = original;});
-  let content = '{}';
-  global.fetch = async () => ({ok:true,json: async()=>({choices:[{message:{content}}]})});
-  await assert.rejects(generate({mode:'breakdown'}, 'mock'),/Invalid plan/);
-  content = JSON.stringify({answer:'Draft',steps:['test','test',123,'finish','x'.repeat(200)]});
-  const result = await generate({mode:'breakdown'},'mock');
-  assert.deepEqual(result.steps,['test','finish','x'.repeat(100)]);
+test('Model2Vec routes new requests to appropriate workflows',()=>{
+  const { infer } = require('./assistant-api');
+  for (const [question,label] of [
+    ['Pass the calculus midterm','study'],
+    ['Prepare for a coding interview','coding'],
+    ['Build a portfolio website','portfolio'],
+    ['Plan a surprise birthday for my friend','event'],
+    ['Review my progress','review']
+  ]) assert.equal(infer(question),label,question);
+});
+
+test('the coach accounts for breaks, deadlines and partial focus blocks',()=>{
+  assert.equal(planner.timeBudget('I have 1h30m'),90);
+  assert.equal(planner.timeBudget('half an hour'),30);
+  assert.equal(planner.timeBudget('an hour'),60);
+  const stats={goal:100,minutes:50,open:3,overdue:1,top:[
+    {title:'Submit essay',priority:'high'}, {title:'Proofread',priority:'medium'}, {title:'Read',priority:'low'}
+  ]};
+  const {answer}=planner.plan('coach','Plan my next 45 minutes',stats);
+  assert.match(answer,/25 min · Submit essay/);
+  assert.match(answer,/5 min · Take a screen break/);
+  assert.match(answer,/15 min · Proofread/);
+  assert.doesNotMatch(answer,/Read/);
 });
 
 test('workspace guards, batch atomicity, account isolation and stale edits', async t=>{
   const dir = fs.mkdtempSync(path.join(__dirname, 'test-data-'));
   t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  fs.cpSync('models',path.join(dir,'models'),{recursive:true});
   fs.cpSync('public',path.join(dir,'public'),{recursive:true});
   for (const file of ['server.js','accounts.js','assistant-api.js','workspace-store.js']) fs.copyFileSync(file,path.join(dir,file));
-  for (const key of ['UPSTASH_REDIS_REST_URL','KV_REST_API_URL','MONGODB_URI','VERCEL','AI_GATEWAY_API_KEY']) delete process.env[key];
+  for (const key of ['UPSTASH_REDIS_REST_URL','KV_REST_API_URL','MONGODB_URI','VERCEL']) delete process.env[key];
   const mongo = process.env.TEST_MONGODB_URI;
   if (mongo) {
     assert.match(mongo,/^mongodb:\/\/127\.0\.0\.1:\d+\/?$/,'Tests require an isolated loopback database');
@@ -75,6 +89,11 @@ test('workspace guards, batch atomicity, account isolation and stale edits', asy
   await call('tasks','POST',{title:'Test',owner:'somebody else'},400);
   await call('workspace','GET',undefined,401,{'X-Workspace':'wrong'});
   await call('assistant','POST',{mode:'bad',prompt:'x'},400);
+  await call('assistant','POST',{mode:'coach',prompt:'x'.repeat(501)},400);
+  const plan=await call('assistant','POST',{mode:'breakdown',prompt:'Build a portfolio website'});
+  assert.equal(plan.model,'potion-base-8M');
+  assert.equal(plan.intent,'portfolio');
+  assert.ok(plan.steps.length>=3 && plan.steps.every(step=>step.length<=100));
   await call('tasks','POST',{title:'X'.repeat(110000)},413);
   const batch = await call('tasks/batch','POST',{tasks:[{title:'One'},{title:'Two'}]},201);
   assert.equal(batch.length,2);
@@ -96,7 +115,6 @@ test('workspace guards, batch atomicity, account isolation and stale edits', asy
     assert.deepEqual(JSON.parse(fs.readFileSync(originalPath)),fixture);
     await Promise.all(Array.from({length:10},(_,i)=>call('tasks','POST',{title:'Concurrent '+i},201)));
     assert.equal((await call('workspace')).tasks.length,13);
-    assert.equal((await Promise.all(Array.from({length:11},()=>app.locals.store.reserveAI(id)))).filter(Boolean).length,10);
   }
   await call('register','POST',{...credentials,email:crypto.randomUUID()+'@example.org'});
   assert.equal((await call('workspace')).tasks.length,0);

@@ -47,20 +47,7 @@ function workspaceStore(uri, readOriginal, updateOriginal) {
     throw new Error('Concurrent update limit reached');
   }
 
-  // Atomic counters are shared by all function instances. No prompts are saved.
-  async function reserveAI(id) {
-    if (!db) return false;
-    const day = new Date().toISOString().slice(0, 10);
-    const quota = db.collection('ai_usage');
-    for (const [scope, max] of [[id, 10], ['team', 80]]) {
-      const doc = await quota.findOneAndUpdate({ _id: day + ':' + scope },
-        { $inc: { count: 1 } }, { upsert: true, returnDocument: 'after', includeResultMetadata: false });
-      if (doc.count > max) return false;
-    }
-    return true;
-  }
-
-  return { read, update, reserveAI, backend: db ? 'mongodb' : 'original', close: () => client?.close() };
+  return { read, update, backend: db ? 'mongodb' : 'original', close: () => client?.close() };
 }
 
 module.exports = workspaceStore;
