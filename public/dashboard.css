@@ -1,0 +1,96 @@
+/* Dashboard */
+body { --accent:#b8a6ff; --tile:#181b31; --muted:#a3abc4; --bg:#0c0e1d; --surface:#131629; --line:#282d46; }
+body.light-theme { --accent:#643dde; --tile:#f3f2fb; --bg:#f4f4fb; --surface:white; --line:#e2e2ef; --muted:#606780; }
+.app-shell .sidebar { width:218px; background:var(--surface); border-color:var(--line); }
+.main-content { margin-left:218px; padding-inline:clamp(18px,3vw,52px);max-width:1550px; }
+.topbar {height:68px;border-color:var(--line)}
+.page-view {padding-top:22px}
+.nav-link,.button,.dark-select,.task-main h3,.task-row .task-main h3,.metric-top,.today-label,.task-tab,.search-field input,.form-label,.form-label input,.form-label textarea,.form-label select {font-size:13px}
+.nav-link {padding-block:14px}
+.side-nav {gap:9px}
+.eyebrow,.workspace-label,.metric-note,.task-badges span,.week-day>span,.mode-button,.field-label {font-size:10px}
+.text-button,.add-inline,.focus-stat div span,.tip-copy,.tip-link,.sidebar-profile strong,.session-info strong {font-size:12px}
+.panel-heading h2,.tip-title {font-size:18px}
+.light-theme :is(.breadcrumb strong,.nav-link,.metric-top,.metric-note,.task-main p,.today-label,.focus-stat div span,.week-day>span,.week-day small,.legend-dot+span,.sidebar-profile span,.session-info span,.task-tab,.task-row-actions button,.eyebrow,.workspace-label,.nav-icon){color:#515976}
+.light-theme :is(.text-button,.add-inline,.tip-link,.footer-socials a){color:#5936be}
+.light-theme .icon-action{color:#5936be}
+.panel,.metric-card,.sidebar-tip{border-radius:19px}
+.panel,.metric-card {box-shadow:0 5px 18px #07082309}
+.panel {padding:22px}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;background:#272349;color:white;padding:30px 34px;display:grid;gap:13px;justify-items:start;margin-bottom:18px}
+#landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+[data-scene=lagoon] #landscape{filter:hue-rotate(-85deg)}
+[data-scene=rose] #landscape{filter:hue-rotate(44deg)}
+.hero h1{font:800 clamp(27px,3.1vw,48px)/1.18 var(--display);letter-spacing:-1.6px;margin:0}
+.hero .kicker {font-size:10px;letter-spacing:2px;font-weight:700;color:#dfdcff}
+.hero p{margin:0;font-size:14px}
+.hero .button{background:white;color:#282248;margin-top:5px;padding:12px 19px}
+#scene{position:absolute;right:18px;bottom:16px;color:white;background:#16152dc9;border:1px solid #ffffff50;border-radius:24px;padding:8px 12px;font-size:12px}
+.metric-grid {gap:15px}
+.metric-card{background:var(--surface);position:relative;padding:17px 14px 17px 68px}
+.metric-card>strong{font-size:25px;margin:3px 0 0}
+.metric-icon{position:absolute;left:15px;top:calc(50% - 20px);width:40px;height:40px;font-size:19px;border-radius:13px}
+.metric-foot{display:none}
+.overview-grid {grid-template-columns:minmax(0,1.36fr) minmax(350px,1fr);align-items:start}
+.today-panel {order:-1;align-self:stretch}
+#dates{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:22px 0 14px}
+#dates button,.starters button,.focus-now,#goal{background:var(--tile);color:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 0;font-size:12px}
+#dates button b{display:block;font:700 17px var(--display);margin:5px 0}
+#dates i{display:block;width:5px;height:5px;border-radius:50%;margin:auto}
+.scheduled{background:var(--accent)}
+#dates [aria-pressed=true]{background:#7255df;color:white;border-color:#836cf5;box-shadow:0 5px 17px #7050df33}
+#dates [aria-pressed=true] i.scheduled{background:white}
+#dates button:hover,.starters button:hover,.focus-now:hover{border-color:var(--accent)}
+#todayTaskList{max-height:365px;overflow:auto;margin:0}
+.compact-task{padding:14px 3px;gap:12px;align-items:center;border-color:var(--line)}
+.task-check{width:19px;height:19px;flex-basis:19px}
+.focus-now{padding:9px 12px;color:var(--accent)}
+.clear-day{text-align:center;display:grid;padding:28px 0;gap:8px;color:var(--muted);font-size:13px}
+.clear-day span{background:var(--tile);color:var(--accent);font-size:23px;width:48px;line-height:48px;border-radius:50%;margin:0 auto 7px}
+.clear-day b{color:var(--text);font:700 16px var(--display)}
+.starters{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.starters button{padding:8px 11px;border-radius:20px}
+#todayAdd{border:1px dashed #8574dd88;border-radius:11px;padding:13px;text-align:center;color:var(--accent)}
+.timer-layout{display:block;padding:14px 0 0}
+.focus-panel .timer-ring{width:174px;height:174px;padding:6px;margin:15px}
+.timer-inner strong{font-size:39px}
+.focus-panel .timer-caption,.focus-panel .focus-divider,.focus-panel .focus-quote,.focus-panel .focus-stat-icon,.focus-panel .field-label{display:none}
+.focus-panel .focus-side{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;padding:0;margin-top:16px}
+#focusTask{grid-column:1/-1}
+.focus-stat{margin:0}
+.goal-row{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+#goal{padding:6px}
+#dailyBar{width:100%;height:8px;accent-color:#8b72ff}
+#dailyTotal{color:var(--muted);font-size:11px}
+#gate{background:radial-gradient(ellipse at 78% 0,#57469c75,transparent 56%),radial-gradient(ellipse at bottom left,#27466580,transparent 48%),#0c0e1d}
+@media(max-width:1100px){
+.app-shell .sidebar{width:190px;padding-inline:11px}.main-content{margin-left:190px}
+.metric-card{padding:14px}.metric-icon{position:static;width:26px;height:26px;font-size:14px}
+.overview-grid{grid-template-columns:minmax(0,1fr) minmax(310px,.9fr)}
+.panel{padding:16px}.metric-grid{gap:8px}
+}
+@media(max-width:960px){.overview-grid{grid-template-columns:1fr}.today-panel{min-height:0}.metric-top{font-size:11px}.metric-icon{display:none}}
+@media(max-width:760px){
+.app-shell .sidebar{width:100%;padding:12px}.main-content{margin:0;padding-inline:14px}
+.nav-link{font-size:0;padding:9px;gap:0}.nav-count{margin-left:4px}.page-view{padding-top:12px}
+.hero{padding:22px 18px;gap:11px}.hero p{font-size:12px;max-width:59%}
+#landscape{width:155%;left:-45%}.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#151431b0,transparent);z-index:-1}
+.hero h1{font-size:26px}#scene{right:10px;bottom:22px;padding:7px}
+.metric-grid{grid-template-columns:1fr 1fr}.metric-icon{display:grid}.metric-card>strong{font-size:20px}.metric-card{padding:10px 13px}
+#dates{gap:3px}#dates button{font-size:10px}.task-tab{font-size:11px}.topbar{height:52px}
+}
+@media(max-width:380px){
+  .app-shell .sidebar{padding-inline:7px}.nav-link{padding:6px}.brand{gap:5px;padding:0}
+  .breadcrumb{font-size:0}.breadcrumb strong{font-size:11px}.breadcrumb span{display:none}
+  .topbar-actions{gap:6px}.timer-modes{gap:0}.mode-button{padding:7px 5px}
+  .task-tools{flex-wrap:wrap}.search-field{min-width:0}.task-tab{padding:8px 5px}
+  .timer-controls{gap:5px}.large-timer .timer-ring{width:216px;height:216px}
+}
+
+#gate {position:relative;isolation:isolate;overflow:hidden}
+#gate #landscape {width:100%;height:clamp(230px,40vw,540px);top:auto;bottom:0;left:0;opacity:.78;mask-image:linear-gradient(transparent,#000 55%)}
+#gate .access {background:#111527f5}
+.light-theme .mode-button.active {color:#5434af;background:#dfd7ff}
+.light-theme .mode-button:not(.active){color:#55617a}
+.hero h1,.hero p {text-shadow:0 2px 8px #100b3275}
+@media(max-width:760px){.hero:after{background:linear-gradient(90deg,#151431cf,transparent 95%)}}

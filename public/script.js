@@ -181,7 +181,7 @@ function taskMarkup(task, compact = false) {
   return `<article class="${compact ? 'compact-task' : 'task-row'} ${task.status === 'done' ? 'is-done' : ''}" data-id="${escapeHTML(task.id)}">
     <button class="task-check ${task.status === 'done' ? 'checked' : ''}" data-action="toggle" aria-label="${task.status === 'done' ? 'Mark incomplete' : 'Mark complete'}">${task.status === 'done' ? '✓' : ''}</button>
     <div class="task-main"><h3>${escapeHTML(task.title)}</h3>${task.description && !compact ? `<p>${escapeHTML(task.description)}</p>` : ''}<div class="task-badges"><span class="priority-tag ${escapeHTML(task.priority)}">${escapeHTML(TASK_META.priorityLabels[task.priority] || 'Medium')}</span><span class="task-date ${overdue ? 'overdue' : ''}">${overdue ? 'Overdue · ' : ''}${prettyDate(task.dueDate)}</span>${!compact ? `<span class="status-tag ${escapeHTML(task.status)}">${escapeHTML(TASK_META.statusLabels[task.status] || 'To do')}</span>` : ''}</div></div>
-    ${compact ? '' : `<div class="task-row-actions"><button class="row-action" data-action="edit" aria-label="Edit ${escapeHTML(task.title)}" title="Edit task">✎</button><button class="row-action danger" data-action="delete" aria-label="Delete ${escapeHTML(task.title)}" title="Delete task">×</button></div>`}
+    ${compact ? `<button class="focus-now" aria-label="Start focus on ${escapeHTML(task.title)}" data-focus="${escapeHTML(task.id)}">▶</button>` : `<div class="task-row-actions"><button class="row-action" data-action="edit" aria-label="Edit ${escapeHTML(task.title)}" title="Edit task">✎</button><button class="row-action danger" data-action="delete" aria-label="Delete ${escapeHTML(task.title)}" title="Delete task">×</button></div>`}
   </article>`;
 }
 
@@ -209,15 +209,6 @@ function renderMetrics() {
   $('#navTaskCount').textContent = total;
   $('#todayFocus').textContent = `${focusMinutes(todaySessions)} min`;
   $('#todaySessions').textContent = `${todaySessions.length} sessions`;
-}
-
-function renderTodayTasks() {
-  const tasks = state.tasks.filter(task => task.status !== 'done').sort((a, b) => {
-    if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
-    if (!a.dueDate && !b.dueDate) return new Date(b.createdAt) - new Date(a.createdAt);
-    return a.dueDate ? -1 : 1;
-  }).slice(0, 5);
-  $('#todayTaskList').innerHTML = tasks.length ? tasks.map(task => taskMarkup(task, true)).join('') : '<div class="empty-inline">All clear. Add a task to plan your next win.</div>';
 }
 
 function renderTaskList() {
@@ -275,7 +266,7 @@ function renderReports() {
 }
 
 function renderAll() {
-  renderMetrics(); renderTodayTasks(); renderTaskList(); renderTaskSelects(); renderWeekChart(); renderReports();
+  renderMetrics(); renderPlanner(); renderTaskList(); renderTaskSelects(); renderWeekChart(); renderReports();
 }
 
 function setView(view) {
@@ -424,7 +415,7 @@ async function tickTimer() {
 
 async function initialize() {
   $('#todayLabel').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  ['#overviewAdd', '#tasksAdd', '#todayAdd'].forEach(selector => $(selector).addEventListener('click', () => openTaskDialog()));
+  ['#overviewAdd', '#tasksAdd'].forEach(selector => $(selector).addEventListener('click', () => openTaskDialog()));
   $('#closeDialog').addEventListener('click', () => $('#taskDialog').close());
   $('#cancelDialog').addEventListener('click', () => $('#taskDialog').close());
   $('#taskForm').addEventListener('submit', saveTask);
@@ -441,6 +432,7 @@ async function initialize() {
   $('#themeButton').addEventListener('click', () => { document.body.classList.toggle('light-theme'); });
   $('#focusTask').addEventListener('change', event => { $('#largeFocusTask').value = event.target.value; });
   $('#largeFocusTask').addEventListener('change', event => { $('#focusTask').value = event.target.value; });
+  setupPlanner();
   paintTimer();
   await loadData();
 }
@@ -472,6 +464,8 @@ async function openWorkspace(user) {
 }
 
 async function boot() {
+  paintLandscape();
+  $('#gate').prepend($('#landscape'));
   const error = $('#accessError');
   const submit = $('#submitAccess');
   const toggle = $('#switchAccess');

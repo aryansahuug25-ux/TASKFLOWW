@@ -8,7 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test regression.test.js",
-    "check": "node --check accounts.js && node --check server.js && node --check public/script.js && node --check public/data.js"
+    "check": "node --check accounts.js && node --check server.js && node --check public/script.js && node --check public/data.js && node --check public/planner.js"
   },
   "engines": {
     "node": ">=18"

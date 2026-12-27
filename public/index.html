@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="dashboard.css" />
 </head>
 <body>
   <main id="gate" hidden>
@@ -38,7 +39,7 @@
         <button class="nav-link" data-view="focus"><span class="nav-icon">◷</span> Focus room</button>
         <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span> Reports</button>
       </nav>
-      <div class="sidebar-tip"><span class="tip-spark">✦</span><p class="tip-title">One thing at a time.</p><p class="tip-copy">Deep work beats busy work. Protect your focus.</p><button id="tipFocus" class="tip-link">Start a focus session <span>→</span></button></div>
+      <div class="sidebar-tip"><span class="tip-spark">✦</span><p class="tip-title">Focus room</p><p class="tip-copy">Choose a task and spend 25 minutes on it.</p><button id="tipFocus" class="tip-link">Open timer <span>→</span></button></div>
       <div class="sidebar-profile"><div class="avatar"></div><div><strong id="identity"></strong><span id="workspaceType"></span></div></div>
     </aside>
 
@@ -49,7 +50,14 @@
       </header>
 
       <section class="page-view active" id="overviewView">
-        <div class="page-heading"><div><p class="eyebrow">YOUR PRODUCTIVITY, AT A GLANCE</p><h1>Good work starts with a plan<span class="heading-dot">.</span></h1><p class="page-subtitle">Make space for focused work. The progress will follow.</p></div><button class="button button-primary" id="overviewAdd">＋ New task</button></div>
+        <header class="hero">
+          <svg id="landscape" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <span class="kicker">DAILY PLANNER</span>
+          <h1><span id="greeting">Welcome</span>.</h1>
+          <p id="daily"></p>
+          <button class="button" id="overviewAdd">＋ New task</button>
+          <select id="scene" aria-label="Landscape color"><option value="sunset">Sunset</option><option value="lagoon">Lagoon</option><option value="rose">Rose</option></select>
+        </header>
         <section class="metric-grid" aria-label="Productivity summary">
           <article class="metric-card"><div class="metric-top"><span>Total tasks</span><span class="metric-icon violet">▤</span></div><strong id="metricTotal">0</strong><div class="metric-foot"><span class="metric-note">In your workspace</span></div></article>
           <article class="metric-card"><div class="metric-top"><span>Completed</span><span class="metric-icon mint">✓</span></div><strong id="metricCompleted">0</strong><div class="metric-foot"><span class="metric-note" id="completionRate">0% completion rate</span></div></article>
@@ -59,20 +67,28 @@
 
         <div class="overview-grid">
           <section class="panel focus-panel">
-            <div class="panel-heading"><div><p class="eyebrow">POMODORO TIMER</p><h2>Time to focus</h2></div><span class="live-pill"><i></i> FOCUS ROOM</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">POMODORO TIMER</p><h2>Time to focus</h2></div><button data-go="focus" class="live-pill">Expand ↗</button></div>
             <div class="timer-layout">
               <div class="timer-column">
                 <div class="timer-modes" role="group" aria-label="Timer mode"><button class="mode-button active" data-mode="focus">Focus</button><button class="mode-button" data-mode="short">Short break</button><button class="mode-button" data-mode="long">Long break</button></div>
                 <div class="timer-ring" id="timerRing" style="--progress:100%"><div class="timer-inner"><span class="timer-state" id="timerState">READY TO FOCUS</span><strong id="timerDisplay">25:00</strong><span class="timer-caption" id="timerCaption">A little progress adds up.</span></div></div>
                 <div class="timer-controls"><button class="button button-primary timer-start" id="timerStart">▶ Start focus</button><button class="button button-quiet" id="timerReset" aria-label="Reset timer">↺</button></div>
               </div>
-              <div class="focus-side"><label class="field-label" for="focusTask">FOCUSING ON</label><select id="focusTask" class="dark-select"><option value="">Choose a task (optional)</option></select><div class="focus-divider"></div><div class="focus-stat"><span class="focus-stat-icon">✦</span><div><strong id="todayFocus">0 min</strong><span>Focused today</span></div></div><div class="focus-stat"><span class="focus-stat-icon">◉</span><div><strong id="todaySessions">0 sessions</strong><span>Completed today</span></div></div><div class="focus-quote">“The secret of getting ahead is getting started.”<small>— Mark Twain</small></div></div>
+              <div class="focus-side"><label class="field-label" for="focusTask">FOCUSING ON</label><select id="focusTask" class="dark-select"><option value="">Choose a task (optional)</option></select><div class="focus-divider"></div><div class="focus-stat"><span class="focus-stat-icon">✦</span><div><strong id="todayFocus">0 min</strong><span>Focused today</span></div></div><div class="focus-stat"><span class="focus-stat-icon">◉</span><div><strong id="todaySessions">0 sessions</strong><span>Completed today</span></div></div></div>
             </div>
+            <label class="goal-row">Daily focus goal <select id="goal"><option value="25">25 min</option><option value="50">50 min</option><option value="75">75 min</option><option value="100">100 min</option><option value="150">150 min</option><option value="200">200 min</option></select></label>
+            <progress id="dailyBar" max="1" value="0" aria-label="Daily focus progress"></progress><div id="dailyTotal"></div>
           </section>
 
-          <section class="panel today-panel"><div class="panel-heading"><div><p class="eyebrow">YOUR DAY</p><h2>Today's tasks</h2></div><button class="text-button" data-go="tasks">View all <span>→</span></button></div><div id="todayTaskList" class="compact-task-list"><div class="loading-state">Loading tasks…</div></div><button class="add-inline" id="todayAdd">＋ Add a task</button></section>
+          <section class="panel today-panel">
+            <div class="panel-heading"><div><p class="eyebrow">NEXT SEVEN DAYS</p><h2 id="planTitle">My day</h2></div><button class="text-button" data-go="tasks">All tasks →</button></div>
+            <div id="dates" role="group" aria-label="Select planning date"></div>
+            <div id="todayTaskList" class="compact-task-list">Loading tasks…</div>
+            <div class="starters" aria-label="Task starters"><button data-starter="Plan my day">☀ Plan day</button><button data-starter="Deep work">◎ Deep work</button><button data-starter="Review notes">✎ Review notes</button></div>
+            <button class="add-inline" id="todayAdd">＋ Add task for this day</button>
+          </section>
         </div>
-        <section class="panel week-panel"><div class="panel-heading"><div><p class="eyebrow">CONSISTENCY IS EVERYTHING</p><h2>Your focus this week</h2></div><button class="text-button" data-go="reports">Detailed report <span>→</span></button></div><div class="week-chart" id="weekChart" aria-label="Focus minutes over the last seven days"></div></section>
+        <section class="panel week-panel"><div class="panel-heading"><div><p class="eyebrow">FOCUS HISTORY</p><h2>Last seven days</h2></div><button class="text-button" data-go="reports">Detailed report <span>→</span></button></div><div class="week-chart" id="weekChart" aria-label="Focus minutes over the last seven days"></div></section>
       </section>
 
       <section class="page-view" id="tasksView">
@@ -105,6 +121,6 @@
 
   <dialog id="taskDialog" class="task-dialog"><form id="taskForm"><div class="dialog-heading"><div><p class="eyebrow">TASK DETAILS</p><h2 id="dialogTitle">Create a task</h2></div><button type="button" class="dialog-close" id="closeDialog" aria-label="Close dialog">×</button></div><input type="hidden" id="taskId" /><label class="form-label">Task title<input id="taskTitle" maxlength="100" required placeholder="e.g. Finish portfolio project" /></label><label class="form-label">Description<textarea id="taskDescription" rows="3" maxlength="500" placeholder="Add a little context…"></textarea></label><div class="form-row"><label class="form-label">Due date<input id="taskDue" type="date" /></label><label class="form-label">Priority<select id="taskPriority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label></div><label class="form-label">Status<select id="taskStatus"><option value="todo">To do</option><option value="in-progress">In progress</option><option value="done">Completed</option></select></label><p class="form-error" id="formError" role="alert"></p><div class="dialog-actions"><button type="button" class="button button-secondary" id="cancelDialog">Cancel</button><button type="submit" class="button button-primary" id="saveTaskButton">Save task</button></div></form></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="data.js"></script><script src="script.js"></script>
+  <script src="data.js"></script><script src="planner.js"></script><script src="script.js"></script>
 </body>
 </html>
