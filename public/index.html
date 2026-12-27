@@ -12,7 +12,23 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <main id="gate" hidden>
+    <section class="panel access">
+      <div class="brand"><span class="brand-symbol">T</span><span>taskflow<span class="brand-pro">PRO</span></span></div>
+      <h1 id="accessTitle">Welcome back</h1>
+      <p class="page-subtitle">Keep your tasks and focus history together across devices.</p>
+      <form id="accessForm" method="post">
+        <label class="form-label">Email<input id="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label class="form-label">Password<input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required placeholder="At least 12 characters"></label>
+        <p role="alert" id="accessError"></p>
+        <button class="button button-primary" id="submitAccess">Sign in</button>
+      </form>
+      <button class="text-button" id="switchAccess">Create an account</button>
+      <button class="button button-secondary" id="guest">Continue as guest</button>
+      <p class="page-subtitle">Guest data stays in this browser and is shared with anyone using this browser profile.</p>
+    </section>
+  </main>
+  <div class="app-shell" hidden>
     <aside class="sidebar">
       <a class="brand" href="#overview" aria-label="TaskFlow Pro home"><span class="brand-symbol">T</span><span>taskflow<span class="brand-pro">PRO</span></span></a>
       <div class="workspace-label">WORKSPACE</div>
@@ -23,13 +39,13 @@
         <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span> Reports</button>
       </nav>
       <div class="sidebar-tip"><span class="tip-spark">✦</span><p class="tip-title">One thing at a time.</p><p class="tip-copy">Deep work beats busy work. Protect your focus.</p><button id="tipFocus" class="tip-link">Start a focus session <span>→</span></button></div>
-      <div class="sidebar-profile"><div class="avatar">AS</div><div><strong>Aryan Sahu</strong><span>Personal workspace</span></div><span class="profile-menu">•••</span></div>
+      <div class="sidebar-profile"><div class="avatar"></div><div><strong id="identity"></strong><span id="workspaceType"></span></div></div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
         <div class="breadcrumb">WORKSPACE <span>/</span> <strong id="breadcrumbCurrent">Overview</strong></div>
-        <div class="topbar-actions"><span class="today-label" id="todayLabel"></span><button class="icon-action" id="themeButton" aria-label="Toggle theme" title="Toggle theme">☼</button><button class="avatar top-avatar" aria-label="Profile">AS</button></div>
+        <div class="topbar-actions"><span class="today-label" id="todayLabel"></span><button class="icon-action" id="themeButton" aria-label="Toggle theme" title="Toggle theme">☼</button><button class="button button-secondary" id="exit">Sign out</button></div>
       </header>
 
       <section class="page-view active" id="overviewView">

@@ -7,13 +7,15 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check public/script.js && node --check public/data.js"
+    "test": "node --test regression.test.js",
+    "check": "node --check accounts.js && node --check server.js && node --check public/script.js && node --check public/data.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6"
   }
 }

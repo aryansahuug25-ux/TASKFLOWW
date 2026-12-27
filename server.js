@@ -8,8 +8,6 @@ const crypto = require('node:crypto');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = path.join(__dirname, 'data');
-const TASKS_FILE = path.join(DATA_DIR, 'tasks.json');
-const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const ALLOWED_STATUS = new Set(['todo', 'in-progress', 'done']);
 const ALLOWED_PRIORITY = new Set(['low', 'medium', 'high']);
 
@@ -19,7 +17,7 @@ const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_
 let redis = null;
 if (REDIS_URL && REDIS_TOKEN) {
   const { Redis } = require('@upstash/redis');
-  redis = new Redis({ url: REDIS_URL, token: REDIS_TOKEN });
+  redis = new Redis({ url: REDIS_URL, token: REDIS_TOKEN, automaticDeserialization: false });
 }
 const redisKey = file => `taskflow:${path.basename(file, '.json')}`;
 
@@ -27,27 +25,62 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-async function readCollection(file) {
+function parseCollection(raw) {
+  if (raw == null) return [];
+  const items = JSON.parse(raw);
+  if (!Array.isArray(items)) throw new Error('Invalid collection format');
+  return items;
+}
+
+const pending = new Map();
+const compareAndSet = `
+  local current = redis.call('GET', KEYS[1]) or ''
+  if current ~= ARGV[1] then return 0 end
+  redis.call('SET', KEYS[1], ARGV[2])
+  return 1
+`;
+
+// A Redis conflict can replay change, so keep side effects outside the callback.
+async function updateCollection(file, change) {
   if (redis) {
-    const items = await redis.get(redisKey(file));
-    return Array.isArray(items) ? items : [];
+    const key = redisKey(file);
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const raw = await redis.get(key);
+      const items = parseCollection(raw);
+      const result = change(items);
+      if (!result) return null;
+      if (Number(await redis.eval(compareAndSet, [key], [raw ?? '', JSON.stringify(items)])) === 1) return result;
+    }
+    throw new Error('Concurrent updates exceeded retry limit');
   }
+
+  // Serialize the entire read-modify-write operation per local file.
+  const operation = (pending.get(file) || Promise.resolve()).catch(() => {}).then(async () => {
+    const items = await readCollection(file);
+    const result = change(items);
+    if (result) await writeCollection(file, items);
+    return result;
+  });
+  pending.set(file, operation);
+  try {
+    return await operation;
+  } finally {
+    if (pending.get(file) === operation) pending.delete(file);
+  }
+}
+
+async function readCollection(file) {
+  if (redis) return parseCollection(await redis.get(redisKey(file)));
   await fs.mkdir(DATA_DIR, { recursive: true });
   try {
-    const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
+    return parseCollection(await fs.readFile(file, 'utf8'));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    await writeCollection(file, []);
     return [];
   }
 }
 
 async function writeCollection(file, items) {
-  if (redis) {
-    await redis.set(redisKey(file), items);
-    return;
-  }
   await fs.mkdir(DATA_DIR, { recursive: true });
   const temporaryFile = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   const payload = JSON.stringify(items, null, 2);
@@ -112,9 +145,11 @@ function validateTask(input, partial = false) {
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', app: 'TaskFlow Pro' }));
 
-app.get('/api/tasks', async (_req, res, next) => {
+require('./accounts')(app, { file: name => path.join(DATA_DIR, name + '.json'), readCollection, updateCollection });
+
+app.get('/api/tasks', async (req, res, next) => {
   try {
-    const tasks = await readCollection(TASKS_FILE);
+    const tasks = await readCollection(req.tasks);
     tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     res.json(tasks);
   } catch (error) { next(error); }
@@ -124,11 +159,9 @@ app.post('/api/tasks', async (req, res, next) => {
   try {
     const checked = validateTask(req.body);
     if (checked.error) return res.status(400).json({ error: checked.error });
-    const tasks = await readCollection(TASKS_FILE);
     const now = new Date().toISOString();
     const task = { id: crypto.randomUUID(), ...checked.value, createdAt: now, updatedAt: now };
-    tasks.push(task);
-    await writeCollection(TASKS_FILE, tasks);
+    await updateCollection(req.tasks, tasks => tasks.push(task));
     res.status(201).json(task);
   } catch (error) { next(error); }
 });
@@ -137,27 +170,28 @@ app.patch('/api/tasks/:id', async (req, res, next) => {
   try {
     const checked = validateTask(req.body, true);
     if (checked.error) return res.status(400).json({ error: checked.error });
-    const tasks = await readCollection(TASKS_FILE);
-    const index = tasks.findIndex(task => task.id === req.params.id);
-    if (index < 0) return res.status(404).json({ error: 'Task not found.' });
-    tasks[index] = { ...tasks[index], ...checked.value, updatedAt: new Date().toISOString() };
-    await writeCollection(TASKS_FILE, tasks);
-    res.json(tasks[index]);
+    const updated = await updateCollection(req.tasks, tasks => {
+      const task = tasks.find(item => item.id === req.params.id);
+      return task && Object.assign(task, checked.value, { updatedAt: new Date().toISOString() });
+    });
+    if (!updated) return res.status(404).json({ error: 'Task not found.' });
+    res.json(updated);
   } catch (error) { next(error); }
 });
 
 app.delete('/api/tasks/:id', async (req, res, next) => {
   try {
-    const tasks = await readCollection(TASKS_FILE);
-    const remaining = tasks.filter(task => task.id !== req.params.id);
-    if (remaining.length === tasks.length) return res.status(404).json({ error: 'Task not found.' });
-    await writeCollection(TASKS_FILE, remaining);
+    const removed = await updateCollection(req.tasks, tasks => {
+      const index = tasks.findIndex(task => task.id === req.params.id);
+      return index >= 0 && tasks.splice(index, 1);
+    });
+    if (!removed) return res.status(404).json({ error: 'Task not found.' });
     res.status(204).end();
   } catch (error) { next(error); }
 });
 
-app.get('/api/sessions', async (_req, res, next) => {
-  try { res.json(await readCollection(SESSIONS_FILE)); }
+app.get('/api/sessions', async (req, res, next) => {
+  try { res.json(await readCollection(req.sessions)); }
   catch (error) { next(error); }
 });
 
@@ -172,20 +206,20 @@ app.post('/api/sessions', async (req, res, next) => {
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
       return res.status(400).json({ error: 'Session timestamps are invalid.' });
     }
-    const sessions = await readCollection(SESSIONS_FILE);
     const session = {
       id: crypto.randomUUID(), taskId: typeof taskId === 'string' ? taskId : null,
       durationMinutes, startedAt: start.toISOString(), completedAt: end.toISOString(), mode: 'focus'
     };
-    sessions.push(session);
-    await writeCollection(SESSIONS_FILE, sessions);
+    await updateCollection(req.sessions, sessions => sessions.push(session));
     res.status(201).json(session);
   } catch (error) { next(error); }
 });
 
 app.use((error, _req, res, _next) => {
-  console.error(error);
+  if (error.status === 400) return res.status(400).json({ error: 'Invalid JSON.' });
+  console.error(error.name);
   res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
 });
 
-app.listen(PORT, () => console.log(`TaskFlow Pro is running at http://localhost:${PORT}`));
+module.exports = app;
+if (require.main === module) app.listen(PORT, () => console.log(`TaskFlow Pro is running at http://localhost:${PORT}`));
