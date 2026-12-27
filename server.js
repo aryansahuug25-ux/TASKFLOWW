@@ -22,6 +22,17 @@ if (REDIS_URL && REDIS_TOKEN) {
 const redisKey = file => `taskflow:${path.basename(file, '.json')}`;
 
 app.disable('x-powered-by');
+app.use(require('helmet')({
+  // Firebase communicates with its sign-in popup using window.opener.
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  contentSecurityPolicy: { directives: {
+    scriptSrc: ["'self'", 'https://www.gstatic.com', 'https://apis.google.com', 'https://accounts.google.com'],
+    connectSrc: ["'self'", 'https://*.googleapis.com', 'https://www.gstatic.com', 'https://taskflow-pro-f45d6.firebaseapp.com'],
+    frameSrc: ["'self'", 'https://taskflow-pro-f45d6.firebaseapp.com', 'https://accounts.google.com'],
+    frameAncestors: ["'none'"], objectSrc: ["'none'"], formAction: ["'self'"],
+    upgradeInsecureRequests: process.env.VERCEL ? [] : null
+  } }
+}));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -116,6 +127,9 @@ function validateTask(input, partial = false) {
   const value = {};
   const fields = ['title', 'description', 'dueDate', 'priority', 'status'];
 
+  if (Object.keys(input).some(name => !fields.includes(name)) || (partial && !Object.keys(input).length)) {
+    return { error: 'Send only supported task fields.' };
+  }
   if (!partial || input.title !== undefined) {
     if (typeof input.title !== 'string' || !input.title.trim()) return { error: 'Please enter a task title.' };
     if (input.title.trim().length > 100) return { error: 'Task titles must be 100 characters or fewer.' };
@@ -123,20 +137,21 @@ function validateTask(input, partial = false) {
   }
   if (!partial || input.description !== undefined) {
     if (input.description !== undefined && typeof input.description !== 'string') return { error: 'Description must be text.' };
-    value.description = String(input.description || '').trim().slice(0, 500);
+    if (input.description?.length > 500) return { error: 'Description must be at most 500 characters.' };
+    value.description = (input.description || '').trim();
   }
   if (!partial || input.dueDate !== undefined) {
-    const dueDate = input.dueDate || '';
+    const dueDate = input.dueDate === undefined ? '' : input.dueDate;
     if (typeof dueDate !== 'string' || (dueDate && !isRealISODate(dueDate))) return { error: 'Enter a valid due date.' };
     value.dueDate = dueDate;
   }
   if (!partial || input.priority !== undefined) {
-    const priority = input.priority || 'medium';
+    const priority = input.priority === undefined ? 'medium' : input.priority;
     if (!ALLOWED_PRIORITY.has(priority)) return { error: 'Choose a valid priority.' };
     value.priority = priority;
   }
   if (!partial || input.status !== undefined) {
-    const status = input.status || 'todo';
+    const status = input.status === undefined ? 'todo' : input.status;
     if (!ALLOWED_STATUS.has(status)) return { error: 'Choose a valid task status.' };
     value.status = status;
   }
@@ -147,9 +162,50 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', app: 'TaskFlow Pr
 
 require('./accounts')(app, { file: name => path.join(DATA_DIR, name + '.json'), readCollection, updateCollection });
 
+const store = require('./workspace-store')(process.env.MONGODB_URI, readCollection, updateCollection);
+app.locals.store = store;
+
+app.use('/api', require('express-rate-limit').rateLimit({
+  windowMs: 60000, limit: 120, keyGenerator: req => req.user.id,
+  message: { error: 'Too many workspace requests. Please wait a minute.' }
+}));
+
+app.get('/api/workspace', async (req, res, next) => {
+  try {
+    const [tasks, sessions] = await Promise.all([store.read(req.tasks), store.read(req.sessions)]);
+    tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json({ tasks, sessions, storage: store.backend });
+  } catch (error) { next(error); }
+});
+
+require('./assistant-api')(app, store);
+
+function checkVersion(req, task) {
+  const expected = req.get('If-Match');
+  if (expected && expected !== JSON.stringify(task.updatedAt)) {
+    throw Object.assign(new Error('Task changed on another device. Reopen the task to edit the latest version.'), { status: 412 });
+  }
+}
+
+app.post('/api/tasks/batch', async (req, res, next) => {
+  try {
+    const drafts = req.body?.tasks;
+    if (!Array.isArray(drafts) || drafts.length < 1 || drafts.length > 6) {
+      return res.status(400).json({ error: 'Choose one to six tasks.' });
+    }
+    const checked = drafts.map(item => validateTask(item));
+    const invalid = checked.find(item => item.error);
+    if (invalid) return res.status(400).json({ error: invalid.error });
+    const now = new Date().toISOString();
+    const batch = checked.map(({ value }) => ({ ...value, id: crypto.randomUUID(), createdAt: now, updatedAt: now }));
+    await store.update(req.tasks, tasks => tasks.push(...batch));
+    res.status(201).json(batch);
+  } catch (error) { next(error); }
+});
+
 app.get('/api/tasks', async (req, res, next) => {
   try {
-    const tasks = await readCollection(req.tasks);
+    const tasks = await store.read(req.tasks);
     tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     res.json(tasks);
   } catch (error) { next(error); }
@@ -161,7 +217,7 @@ app.post('/api/tasks', async (req, res, next) => {
     if (checked.error) return res.status(400).json({ error: checked.error });
     const now = new Date().toISOString();
     const task = { id: crypto.randomUUID(), ...checked.value, createdAt: now, updatedAt: now };
-    await updateCollection(req.tasks, tasks => tasks.push(task));
+    await store.update(req.tasks, tasks => tasks.push(task));
     res.status(201).json(task);
   } catch (error) { next(error); }
 });
@@ -170,9 +226,12 @@ app.patch('/api/tasks/:id', async (req, res, next) => {
   try {
     const checked = validateTask(req.body, true);
     if (checked.error) return res.status(400).json({ error: checked.error });
-    const updated = await updateCollection(req.tasks, tasks => {
+    const updated = await store.update(req.tasks, tasks => {
       const task = tasks.find(item => item.id === req.params.id);
-      return task && Object.assign(task, checked.value, { updatedAt: new Date().toISOString() });
+      if (!task) return null;
+      checkVersion(req, task);
+      const updatedAt = new Date(Math.max(Date.now(), Date.parse(task.updatedAt) + 1)).toISOString();
+      return Object.assign(task, checked.value, { updatedAt });
     });
     if (!updated) return res.status(404).json({ error: 'Task not found.' });
     res.json(updated);
@@ -181,9 +240,11 @@ app.patch('/api/tasks/:id', async (req, res, next) => {
 
 app.delete('/api/tasks/:id', async (req, res, next) => {
   try {
-    const removed = await updateCollection(req.tasks, tasks => {
+    const removed = await store.update(req.tasks, tasks => {
       const index = tasks.findIndex(task => task.id === req.params.id);
-      return index >= 0 && tasks.splice(index, 1);
+      if (index < 0) return null;
+      checkVersion(req, tasks[index]);
+      return tasks.splice(index, 1);
     });
     if (!removed) return res.status(404).json({ error: 'Task not found.' });
     res.status(204).end();
@@ -191,7 +252,7 @@ app.delete('/api/tasks/:id', async (req, res, next) => {
 });
 
 app.get('/api/sessions', async (req, res, next) => {
-  try { res.json(await readCollection(req.sessions)); }
+  try { res.json(await store.read(req.sessions)); }
   catch (error) { next(error); }
 });
 
@@ -203,19 +264,26 @@ app.post('/api/sessions', async (req, res, next) => {
     }
     const start = new Date(startedAt);
     const end = new Date(completedAt);
-    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+    if (typeof startedAt !== 'string' || typeof completedAt !== 'string' ||
+        (taskId !== null && (typeof taskId !== 'string' || taskId.length > 100)) ||
+        end > Date.now() + 300000 || end - start < durationMinutes * 60000 - 2000 ||
+        !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
       return res.status(400).json({ error: 'Session timestamps are invalid.' });
     }
     const session = {
       id: crypto.randomUUID(), taskId: typeof taskId === 'string' ? taskId : null,
       durationMinutes, startedAt: start.toISOString(), completedAt: end.toISOString(), mode: 'focus'
     };
-    await updateCollection(req.sessions, sessions => sessions.push(session));
+    await store.update(req.sessions, sessions => sessions.push(session));
     res.status(201).json(session);
   } catch (error) { next(error); }
 });
 
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown endpoint.' }));
+
 app.use((error, _req, res, _next) => {
+  if (error.status === 412) return res.status(412).json({ error: error.message });
+  if (error.status === 413) return res.status(413).json({ error: 'Request too large.' });
   if (error.status === 400) return res.status(400).json({ error: 'Invalid JSON.' });
   console.error(error.name);
   res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });

@@ -2,7 +2,18 @@
 
 A full-stack productivity dashboard built with semantic HTML, modern CSS, vanilla JavaScript and Node.js/Express. It combines task management, a Pomodoro focus timer and productivity reports.
 
+[Open TaskFlow](https://taskfloww-tau.vercel.app/)
+
 ## Features
+
+### Ask Flow
+- Use **Plan my day** for coaching or **Break it down** for editable steps. You can also start from a task. Only checked steps are saved, after you review them.
+- Signed-in users can send a prompt to Vercel AI Gateway. The optional context switch adds up to five ranked task titles, priorities, due dates, open and overdue counts and focus statistics. The TaskFlow server stores usage counts only. Avoid entering sensitive information.
+- Guest mode and the on-device option use a local text classifier and templates. This also works when cloud requests fail.
+
+### Cross-device sync
+- Signed-in workspaces refresh every 20 seconds in visible tabs, on focus and reconnection, or when you click the sync indicator. A failed refresh leaves the last loaded view intact. Changes require a connection.
+- Tasks and completed focus sessions sync. Running timers, preferences and guest data stay on one device. Conflicting edits trigger a refresh so you can reopen the newest version.
 
 ### Accounts
 - Create an account with an email and a password of 12 to 256 characters, or continue as a guest.
@@ -40,13 +51,13 @@ A full-stack productivity dashboard built with semantic HTML, modern CSS, vanill
 - No frontend framework or chart dependency
 
 ## Requirements
-- Node.js 18 or newer
+- Node.js 22 or newer
 - npm
 
 ## Run locally
 
 ```bash
-npm install
+npm ci
 npm start
 ```
 
@@ -69,6 +80,9 @@ Do not open `public/index.html` directly or use Live Server. The frontend calls 
 | POST | /api/login | Sign in with email and password |
 | GET | /api/me | Current account or null |
 | POST | /api/logout | Revoke current session |
+| GET | `/api/workspace` | Account tasks, completed focus sessions and storage backend |
+| POST | `/api/tasks/batch` | Save one to six validated tasks atomically |
+| POST | `/api/assistant` | Request a plan with mode, prompt and optional context |
 | GET | `/api/tasks` | List tasks |
 | POST | `/api/tasks` | Create a task |
 | PATCH | `/api/tasks/:id` | Update selected task fields |
@@ -76,9 +90,19 @@ Do not open `public/index.html` directly or use Live Server. The frontend calls 
 | GET | `/api/sessions` | List focus sessions |
 | POST | `/api/sessions` | Save a completed focus session |
 
+For edits and deletes, send the task's quoted `updatedAt` value as `If-Match`. A 412 response means another device has changed the task. Load the workspace again before retrying. Server routes enforce account scoping, JSON body limits, field validation and request throttling.
+
+## Automated checks
+
+Run `npm run check` and `npm test`. Tests use temporary files, a Redis simulation and mocked AI responses. Set `TEST_MONGODB_URI=mongodb://127.0.0.1:27017` only with a disposable local MongoDB instance to include migration, parallel writes and quota checks. The test suite writes to the taskflow database. GitHub Actions runs the checks with a disposable MongoDB 8 service on pushes and pull requests.
+
 ## Data storage
 
-Run npm test for local regression checks. Use a session cookie on task and session routes and send JSON for mutations.
+Set `MONGODB_URI` for the signed-in workspace store. The first read copies each account's existing tasks and sessions from the previous store into separate versioned documents in `taskflow.workspaces`. Concurrent writes retry when the version changes. Credentials and login sessions stay in the original store. When configured, a MongoDB error fails the request to prevent divergent writes. Original copies remain as migration snapshots. Export newer records from MongoDB before reverting storage.
+
+Cloud planning also requires MongoDB for the daily request limits (10 per account, 80 across the deployment, UTC). Use Vercel OIDC in production or a server-only `AI_GATEWAY_API_KEY` locally. Set `TASKFLOW_MODEL` to override the default model. Keep secrets out of public files and source control.
+
+Use a session cookie on task and session routes and send JSON for mutations.
 
 Local development uses private files under data/ with one server process. Keep this directory out of source control and backups accessible only to the operator. Existing shared tasks.json and sessions.json or their Redis equivalents remain untouched and are never assigned automatically. Back up that data before upgrading.
 
@@ -86,6 +110,6 @@ For deployment use HTTPS, NODE_ENV=production and persistent Upstash storage (UP
 
 ## Notes
 
-- The timer runs in the browser. Keep the tab open for the most reliable experience; the countdown itself compensates for background-tab timer throttling.
+- The timer runs in the browser. Keep the tab open for the most reliable experience. The countdown itself compensates for background-tab timer throttling.
 - A focus session is recorded only after the full focus interval completes. Paused or reset sessions are not counted.
 - Reports are calculated from saved focus sessions and the current task collection.

@@ -13,6 +13,11 @@ const route = fn => (req, res, next) => fn(req, res, next).catch(next);
 module.exports = function accounts(app, { file, readCollection, updateCollection }) {
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
+    if (req.method === 'POST' || req.method === 'PATCH') {
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        return res.status(400).json({ error: 'Expected a JSON object.' });
+      }
+    }
     if (req.method !== 'GET' && (req.get('Content-Type')?.split(';')[0] !== 'application/json' ||
         (req.get('Sec-Fetch-Site') && req.get('Sec-Fetch-Site') !== 'same-origin'))) {
       return res.status(403).json({ error: 'Use a same-origin JSON request.' });

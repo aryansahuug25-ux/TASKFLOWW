@@ -39,6 +39,13 @@ function localRequest(path, options = {}) {
     return tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
+  if (path === '/tasks/batch' && method === 'POST') {
+    const now = new Date().toISOString();
+    const batch = body.tasks.map(t => ({...t, description: '', id: createId(), createdAt: now, updatedAt: now}));
+    writeLocal(STORAGE_KEYS.tasks, [...readLocal(STORAGE_KEYS.tasks), ...batch]);
+    return batch;
+  }
+
   if (path === '/tasks' && method === 'POST') {
     const title = String(body?.title || '').trim();
     if (!title) throw new Error('Please enter a task title.');
@@ -132,6 +139,7 @@ async function request(path, options = {}) {
   });
   const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (response.status === 401 && workspace) location.reload();
+  if (response.status === 412) await loadData();
   if (!response.ok) throw new Error(payload?.error || `Request failed (${response.status}).`);
   return payload;
 }
@@ -181,7 +189,7 @@ function taskMarkup(task, compact = false) {
   return `<article class="${compact ? 'compact-task' : 'task-row'} ${task.status === 'done' ? 'is-done' : ''}" data-id="${escapeHTML(task.id)}">
     <button class="task-check ${task.status === 'done' ? 'checked' : ''}" data-action="toggle" aria-label="${task.status === 'done' ? 'Mark incomplete' : 'Mark complete'}">${task.status === 'done' ? '✓' : ''}</button>
     <div class="task-main"><h3>${escapeHTML(task.title)}</h3>${task.description && !compact ? `<p>${escapeHTML(task.description)}</p>` : ''}<div class="task-badges"><span class="priority-tag ${escapeHTML(task.priority)}">${escapeHTML(TASK_META.priorityLabels[task.priority] || 'Medium')}</span><span class="task-date ${overdue ? 'overdue' : ''}">${overdue ? 'Overdue · ' : ''}${prettyDate(task.dueDate)}</span>${!compact ? `<span class="status-tag ${escapeHTML(task.status)}">${escapeHTML(TASK_META.statusLabels[task.status] || 'To do')}</span>` : ''}</div></div>
-    ${compact ? `<button class="focus-now" aria-label="Start focus on ${escapeHTML(task.title)}" data-focus="${escapeHTML(task.id)}">▶</button>` : `<div class="task-row-actions"><button class="row-action" data-action="edit" aria-label="Edit ${escapeHTML(task.title)}" title="Edit task">✎</button><button class="row-action danger" data-action="delete" aria-label="Delete ${escapeHTML(task.title)}" title="Delete task">×</button></div>`}
+    ${compact ? `<button class="focus-now" aria-label="Start focus on ${escapeHTML(task.title)}" data-focus="${escapeHTML(task.id)}">▶</button>` : `<div class="task-row-actions"><button class="row-action break-task" title="Break into steps" aria-label="Break ${escapeHTML(task.title)} into steps" data-breakdown="${escapeHTML(task.id)}">✦</button><button class="row-action" data-action="edit" aria-label="Edit ${escapeHTML(task.title)}" title="Edit task">✎</button><button class="row-action danger" data-action="delete" aria-label="Delete ${escapeHTML(task.title)}" title="Delete task">×</button></div>`}
   </article>`;
 }
 
@@ -280,6 +288,7 @@ function setView(view) {
 
 function openTaskDialog(task = null) {
   $('#taskForm').reset();
+  $('#taskForm').dataset.version = task?.updatedAt || '';
   $('#taskId').value = task?.id || '';
   $('#taskTitle').value = task?.title || '';
   $('#taskDescription').value = task?.description || '';
@@ -292,17 +301,65 @@ function openTaskDialog(task = null) {
   $('#taskTitle').focus();
 }
 
-async function loadData() {
+let syncSequence = 0;
+let synced = false;
+let lastWorkspace = '';
+let loading = false;
+
+function syncLabel(kind, label) {
+  const button = $('#sync');
+  button.dataset.state = kind;
+  button.querySelector('span').textContent = label;
+  button.title = label + ' · Refresh tasks and focus history';
+  button.setAttribute('aria-label', button.title);
+}
+
+async function loadData(quiet = false) {
+  if (quiet === true && loading) return;
+  const seq = ++syncSequence;
+  loading = true;
+  if (!quiet) syncLabel('pending', 'Syncing');
   try {
-    const [tasks, sessions] = await Promise.all([request('/tasks'), request('/sessions')]);
-    state.tasks = tasks;
-    state.sessions = sessions;
-    renderAll();
+    const data = workspace ? await request('/workspace', { signal: AbortSignal.timeout(15000) }) :
+      { tasks: await request('/tasks'), sessions: await request('/sessions') };
+    if (seq !== syncSequence) return;
+    const snapshot = JSON.stringify(data);
+    if (!synced || snapshot !== lastWorkspace || quiet !== true) {
+      state.tasks = data.tasks;
+      state.sessions = data.sessions;
+      renderAll();
+      lastWorkspace = snapshot;
+    }
+    synced = true;
+    syncLabel('ok','Synced');
   } catch (error) {
-    $('#todayTaskList').innerHTML = `<div class="error-inline">${escapeHTML(error.message)}. Start the server with npm start and refresh.</div>`;
-    $('#taskList').innerHTML = `<div class="error-state">${escapeHTML(error.message)}<button class="button button-secondary" id="retryLoad">Try again</button></div>`;
-    $('#retryLoad')?.addEventListener('click', loadData);
+    if (seq !== syncSequence) return;
+    syncLabel('error','Retry sync');
+    if (synced) {
+      if (!quiet) showToast('Refresh failed. Showing your last saved view.', 'error');
+      return;
+    }
+    $('#todayTaskList').innerHTML = '<div class="error-inline">Could not load your workspace. Try refreshing.</div>';
+    $('#taskList').innerHTML = '<div class="error-state">Workspace unavailable<button class="button button-secondary" id="retryLoad">Try again</button></div>';
+    $('#retryLoad').onclick = () => loadData();
+  } finally {
+    if (seq === syncSequence) loading = false;
   }
+}
+
+function setupSync() {
+  $('#sync').hidden = !workspace;
+  if (!workspace) return;
+  const refresh = () => { if (!document.hidden) loadData(true); };
+  $('#sync').onclick = () => loadData();
+  window.addEventListener('online', refresh);
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 20000);
+}
+
+function versionHeader(version) {
+  return version && workspace ? { 'If-Match': JSON.stringify(version) } : {};
 }
 
 async function saveTask(event) {
@@ -316,7 +373,7 @@ async function saveTask(event) {
   button.disabled = true; button.textContent = id ? 'Saving…' : 'Creating…';
   $('#formError').textContent = '';
   try {
-    await request(id ? `/tasks/${encodeURIComponent(id)}` : '/tasks', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(body) });
+    await request(id ? `/tasks/${encodeURIComponent(id)}` : '/tasks', { method: id ? 'PATCH' : 'POST', headers: versionHeader($('#taskForm').dataset.version), body: JSON.stringify(body) });
     $('#taskDialog').close(); await loadData();
     showToast(id ? 'Task updated.' : 'Task created.');
   } catch (error) { $('#formError').textContent = error.message; }
@@ -335,10 +392,10 @@ async function handleTaskAction(event) {
   try {
     if (button.dataset.action === 'toggle') {
       const status = task.status === 'done' ? 'todo' : 'done';
-      await request(`/tasks/${encodeURIComponent(task.id)}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await request(`/tasks/${encodeURIComponent(task.id)}`, { method: 'PATCH', headers: versionHeader(task.updatedAt), body: JSON.stringify({ status }) });
       showToast(status === 'done' ? 'Nice work — task completed!' : 'Task moved back to To do.');
     } else if (button.dataset.action === 'delete') {
-      await request(`/tasks/${encodeURIComponent(task.id)}`, { method: 'DELETE' });
+      await request(`/tasks/${encodeURIComponent(task.id)}`, { method: 'DELETE', headers: versionHeader(task.updatedAt) });
       showToast('Task deleted.');
     }
     await loadData();
@@ -424,7 +481,7 @@ async function initialize() {
   $('#searchInput').addEventListener('input', event => { state.search = event.target.value.trim(); renderTaskList(); });
   $('#sortSelect').addEventListener('change', event => { state.sort = event.target.value; renderTaskList(); });
   $$('.task-tab').forEach(button => button.addEventListener('click', () => { state.filter = button.dataset.filter; renderTaskList(); }));
-  $$('.nav-link').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+  $$('.nav-link[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
   $$('[data-go]').forEach(button => button.addEventListener('click', () => setView(button.dataset.go)));
   $$('.mode-button').forEach(button => button.addEventListener('click', () => setTimerMode(button.dataset.mode)));
   timerElements().forEach(element => { element.start.addEventListener('click', startTimer); element.reset.addEventListener('click', resetTimer); });
@@ -432,6 +489,8 @@ async function initialize() {
   $('#focusTask').addEventListener('change', event => { $('#largeFocusTask').value = event.target.value; });
   $('#largeFocusTask').addEventListener('change', event => { $('#focusTask').value = event.target.value; });
   setupPlanner();
+  setupFlow();
+  setupSync();
   paintTimer();
   await loadData();
 }

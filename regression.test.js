@@ -9,6 +9,8 @@ const { once } = require('node:events');
 test('accounts isolate concurrent tasks and sessions and revoke access on logout', async t => {
   const dir = fs.mkdtempSync(path.join(__dirname, 'test-data-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  delete process.env.MONGODB_URI;
+  for (const file of ['workspace-store.js', 'assistant-api.js']) fs.copyFileSync(file, path.join(dir, file));
   fs.mkdirSync(path.join(dir, 'public'));
   fs.copyFileSync('public/firebase.json', path.join(dir, 'public/firebase.json'));
   fs.copyFileSync('accounts.js', path.join(dir, 'accounts.js'));
