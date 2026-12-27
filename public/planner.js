@@ -21,7 +21,7 @@ function renderPlanner() {
   tasks.sort((a,b) => (a.dueDate||'9999').localeCompare(b.dueDate||'9999') || rank[a.priority]-rank[b.priority]);
   $('#planTitle').textContent = selectedDay===days[0] ? 'My day' : dateFromKey(selectedDay).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   $('#todayTaskList').innerHTML = tasks.length ? tasks.map(t => taskMarkup(t,true)).join('') :
-    '<div class="clear-day"><span>✓</span><b>Room for something new</b>Use a starter below or add your own task.</div>';
+    '<div class="clear-day"><span>✓</span><b>Clear schedule!</b>Pick a shortcut or add a task below.</div>';
   const h=today.getHours();
   $('#greeting').textContent = h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   const minutes = focusMinutes(state.sessions.filter(s=>isToday(localDateKey(new Date(s.completedAt)))));
@@ -32,7 +32,6 @@ function renderPlanner() {
 }
 
 function setupPlanner() {
-  $('.hero').prepend($('#landscape'));
   settingsKey = 'tf:preferences:'+(workspace || 'guest');
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch {}
@@ -41,10 +40,14 @@ function setupPlanner() {
   };
   if ([25,50,75,100,150,200].includes(prefs.goal)) goal=prefs.goal;
   $('#goal').value=String(goal);
-  if (['sunset','lagoon','rose'].includes(prefs.scene)) $('#scene').value=prefs.scene;
-  const scene = () => { document.body.dataset.scene=$('#scene').value; };
+  if (['skate','sunset','lagoon','rose'].includes(prefs.scene)) $('#scene').value=prefs.scene;
+  const scene = () => {
+    const name = $('#scene').value;
+    if (name !== 'skate' && !$('#landscape').hasChildNodes()) paintLandscape();
+    document.body.dataset.scene = name;
+  };
   scene();
-  document.body.classList.toggle('light-theme',!!prefs.light);
+  document.body.classList.toggle('light-theme',prefs.light !== false);
   $('#themeButton').addEventListener('click',save);
   $('#scene').onchange=()=>{scene();save();};
   $('#goal').onchange=()=>{goal=Number($('#goal').value);save();renderPlanner();};

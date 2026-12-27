@@ -426,7 +426,6 @@ async function initialize() {
   $$('.task-tab').forEach(button => button.addEventListener('click', () => { state.filter = button.dataset.filter; renderTaskList(); }));
   $$('.nav-link').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
   $$('[data-go]').forEach(button => button.addEventListener('click', () => setView(button.dataset.go)));
-  $('#tipFocus').addEventListener('click', () => setView('focus'));
   $$('.mode-button').forEach(button => button.addEventListener('click', () => setTimerMode(button.dataset.mode)));
   timerElements().forEach(element => { element.start.addEventListener('click', startTimer); element.reset.addEventListener('click', resetTimer); });
   $('#themeButton').addEventListener('click', () => { document.body.classList.toggle('light-theme'); });
@@ -465,8 +464,8 @@ async function openWorkspace(user) {
 }
 
 async function boot() {
-  paintLandscape();
-  $('#gate').prepend($('#landscape'));
+  const links = $('#socialLinks').content;
+  $$('[data-socials]').forEach(slot => slot.replaceWith(links.cloneNode(true)));
   const error = $('#accessError');
   const submit = $('#submitAccess');
   const toggle = $('#switchAccess');

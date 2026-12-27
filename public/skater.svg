@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 350" fill="none">
+  <defs>
+    <pattern id="halftone" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.8" fill="#181622"/>
+    </pattern>
+    <path id="flash" d="M0-35 Q4-4 28 0 Q4 3 0 35 Q-4 4-28 0 Q-4-4 0-35Z"/>
+    <path id="star" d="m0-34 10 24 26 1-20 16 7 27-23-14-23 14 7-27-20-16 26-1Z"/>
+  </defs>
+  <g stroke="#16141a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="url(#halftone)" stroke="none" d="M134 64h226l65 163-162 85-182-70z"/>
+    <path fill="#e1ff4a" d="m128 180-43-50 80 11-17-92 80 50 52-81 16 93 82-59-11 77 92-12-52 63 79 36-91 17 26 64-93-39-25 61-46-64-108 45 29-60-126 14z"/>
+    <g stroke-width="3">
+      <use href="#flash" x="112" y="64" fill="#fff"/>
+      <use href="#flash" x="62" y="111" transform="translate(62 111) scale(.52) translate(-62 -111)" fill="#16141a"/>
+      <use href="#star" fill="#ff88bc" transform="translate(437 71) rotate(12) scale(.8)"/>
+      <use href="#flash" fill="#fff" transform="translate(477 168) scale(.77)"/>
+      <use href="#flash" fill="#16141a" transform="translate(395 28) scale(.39)"/>
+      <use href="#flash" fill="#fff" transform="translate(116 291) scale(.6)"/>
+    </g>
+    <path d="m383 88 16-15m-8 26 23-7M82 175l-46 2m61 14-76 9m62 5-29 5m376 66 24 10m-33 1 12 13"/>
+    <path fill="#16141a" stroke="none" d="M157 336c-11-6 34-13 102-20l126-10c38 0 29 8-18 14-51 6-194 21-210 16Z"/>
+    <!-- Deck and wheels -->
+    <g transform="rotate(-9 264 270)">
+      <g fill="#17151d"><rect x="185" y="279" width="28" height="14" rx="6"/><rect x="321" y="279" width="28" height="14" rx="6"/></g>
+      <g fill="#ff92c9"><circle cx="198" cy="296" r="13"/><circle cx="335" cy="296" r="13"/></g>
+      <path d="M198 296h1m136 0h1" stroke-width="7"/>
+      <path fill="#ff8ac3" d="M131 256q4-10 18-2c16 9 28 10 48 10h133q32 0 52-13c13-9 25 1 18 10-13 18-42 22-68 22H196c-36 0-57-9-65-27Z"/>
+      <path fill="#16141a" d="M132 255q5-9 17-2 18 11 48 11h133q32 0 52-13c9-6 17-4 19 1-15 17-47 22-67 22H195q-47 0-63-19Z"/>
+    </g>
+    <!-- Headband and far ear -->
+    <g transform="rotate(-11 267 170)">
+      <path d="M173 149C161 5 365-9 366 145" stroke-width="25"/>
+      <path d="M173 142C168 6 358-3 365 137" stroke="#9377fb" stroke-width="16"/>
+      <rect x="332" y="108" width="48" height="76" rx="21" fill="#17151d"/>
+      <rect x="354" y="116" width="25" height="56" rx="11" fill="#8b72ff"/>
+      <path d="M327 194q43-4 63-34c15-23 36-21 34-1-3 30-48 71-96 68" fill="#fffdf7"/>
+      <!-- A floating, scalloped ghost -->
+      <path fill="#fffdf7" stroke-width="5" d="M184 139c0-49 30-85 82-85 58 0 91 39 91 96 0 40-1 54 11 79 9 20-5 39-22 34-19-6-20-29-41-20-16 7-16 25-36 26-24 2-25-21-43-22-21-2-28 16-58 11-29-5-49-26-49-48 0-12 11-13 23-13 29 1 42-18 42-58Z"/>
+      <path fill="#dcd5ff" stroke="none" d="M125 211c11 21 27 28 46 28 25 0 31-12 50-7 23 4 32 32 50 28-18 11-29-16-46-16-22-1-31 16-57 10-22-4-41-21-43-43Zm191 26c16-1 23 20 36 16 8-2 13-9 13-15 4 20-12 31-25 17-7-7-14-17-24-18Z"/>
+      <!-- Expression -->
+      <g fill="#16141a" stroke="none">
+        <ellipse cx="269" cy="133" rx="9" ry="20"/><ellipse cx="321" cy="129" rx="8" ry="19"/>
+      </g>
+      <path d="M257 103q8-10 18-6m34-3q10-6 19 1" stroke-width="4.5"/>
+      <g fill="#ff9bbe" stroke="none"><ellipse cx="247" cy="159" rx="14" ry="7"/><ellipse cx="336" cy="152" rx="11" ry="6"/></g>
+      <path d="M270 166q25 6 51-6c-1 18-11 29-24 30-14 1-22-8-27-24Z" fill="#16141a"/>
+      <path fill="#ff89bc" stroke="none" d="M282 180q10-11 28-1c-6 11-21 11-28 1Z"/>
+      <!-- Near ear, inset pad and lightning sticker -->
+      <rect x="160" y="109" width="66" height="87" rx="28" fill="#17151d" stroke-width="5"/>
+      <rect x="151" y="114" width="56" height="77" rx="24" fill="#9478ff"/>
+      <path d="M156 152v-12q0-17 18-20" stroke="#d9ceff" stroke-width="4"/>
+      <path d="m185 131-22 27h15l-3 17 21-27h-15Z" fill="#e4ff57" stroke-width="2.7"/>
+      <path d="M212 213c-23 1-50 1-66-14s-37 0-23 20 61 20 77 15" fill="#fffdf7"/>
+    </g>
+    <!-- Peace sign -->
+    <g transform="translate(392 165) rotate(17) scale(.96)" fill="#fffdf7">
+      <path d="M-17 7c-9-3-18-19-15-28q2-6 8-7l-16-34c-6-15 10-21 17-8l20 33 1-43c0-14 20-13 20 2l-2 48c16 6 18 24 3 41-7 7-25 9-36-4Z"/>
+      <path d="M-25-28c5-4 11-3 15 4l5 10c5 10-5 16-12 8l-6-9M14-30c-9-3-23 1-25 8-3 9 8 12 16 9-6 2-9 8-9 13"/>
+      <rect x="-21" y="6" width="40" height="13" rx="6" fill="#ff88bc"/>
+    </g>
+    <path d="m339 48 8-18m6 27 20-16m-6 30 17-6" stroke-width="4"/>
+    <path d="m112 216-23 4m13 10-43 10M155 303l-19 6" stroke-width="3"/>
+  </g>
+</svg>

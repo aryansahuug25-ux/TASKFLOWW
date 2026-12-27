@@ -4,22 +4,35 @@
   <meta name="referrer" content="no-referrer" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d18" />
+  <meta name="theme-color" content="#b5a1ff" />
   <meta name="description" content="TaskFlow Pro combines task planning, focused work sessions and productivity insights." />
   <title>TaskFlow Pro — Plan. Focus. Achieve.</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="mark.svg" />
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="dashboard.css" />
 </head>
 <body>
+  <template id="socialLinks">
+    <div class="creator-links" role="group" aria-label="Aryan Sahu on social media">
+          <a class="insta" href="https://www.instagram.com/aryaan.saahu/" aria-label="Aryan Sahu on Instagram, @aryaan.saahu" title="Instagram · @aryaan.saahu" target="_blank" rel="noopener noreferrer"><svg class="icon i-insta" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.5" r="1.25" fill="currentColor" stroke="none"/></svg><span>Instagram<small>@aryaan.saahu</small></span><svg class="icon i-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+          <a class="linkedin" href="https://www.linkedin.com/in/aryannsahuu/" aria-label="Aryan Sahu on LinkedIn" title="LinkedIn · Aryan Sahu" target="_blank" rel="noopener noreferrer"><svg class="icon i-linkedin" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M4 2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2V4q0-2 2-2Zm1.4 7.5v9.4h3.1V9.5H5.4ZM7 4.9a1.79 1.79 0 1 0 0 3.58 1.79 1.79 0 1 0 0-3.58Zm3.45 4.6v9.4h3.1v-4.66q0-2.3 1.76-2.3c1.42 0 1.54 1.1 1.54 2.37v4.59h3.1v-5.2c0-2.77-.96-4.43-3.57-4.43q-2.15 0-3 1.65V9.5Z"/></svg><span>LinkedIn<small>Aryan Sahu</small></span><svg class="icon i-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        </div>
+  </template>
   <main id="gate" hidden>
-    <section class="panel access">
-      <div class="brand"><span class="brand-symbol">T</span><span>taskflow<span class="brand-pro">PRO</span></span></div>
+    <section class="poster" aria-label="TaskFlow by Aryan Sahu">
+      <div class="brand"><img width="46" height="46" src="mark.svg" alt=""><span class="wordmark">TaskFlow<small>by Aryan Sahu</small></span></div>
+      <h2>Less chaos.<br>More <em>flow.</em></h2>
+      <img class="skater" src="skater.svg" alt="" />
+      <section class="connect">
+        <h3>Let’s connect <span aria-hidden="true">↘</span></h3>
+        <div data-socials></div>
+      </section>
+    </section>
+    <section class="access">
       <h1 id="accessTitle">Welcome back</h1>
-      <p class="page-subtitle">Keep your tasks and focus history together across devices.</p>
-      <button id="google" class="button">Continue with Google</button>
+      <p class="page-subtitle">Sign in to sync your tasks and focus history.</p>
+      <button id="google" class="button"><svg class="icon i-g" aria-hidden="true" viewBox="0 0 24 24"><g stroke="none"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.05-3.72 1.05a6.6 6.6 0 0 1-6.16-4.57H2.17v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.06a6.6 6.6 0 0 1 0-4.12V7.1H2.17a11 11 0 0 0 0 9.8Z"/><path fill="#EA4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.6 10.6 0 0 0 12 1a11 11 0 0 0-9.83 6.1l3.67 2.84A6.6 6.6 0 0 1 12 5.37Z"/></g></svg>Continue with Google</button>
       <div class="divider">or use email</div>
       <form id="accessForm" method="post">
         <label class="form-label">Email<input id="email" type="email" autocomplete="username" maxlength="254" required></label>
@@ -35,43 +48,54 @@
   </main>
   <div class="app-shell" hidden>
     <aside class="sidebar">
-      <a class="brand" href="#overview" aria-label="TaskFlow Pro home"><span class="brand-symbol">T</span><span>taskflow<span class="brand-pro">PRO</span></span></a>
-      <div class="workspace-label">WORKSPACE</div>
+      <button class="brand" data-go="overview" aria-label="TaskFlow home by Aryan Sahu"><img width="46" height="46" src="mark.svg" alt=""><span class="wordmark">TaskFlow<small>by Aryan Sahu</small></span></button>
+      <div class="workspace-label">Workspace</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
-        <button class="nav-link" data-view="tasks"><span class="nav-icon">▤</span> My tasks <span class="nav-count" id="navTaskCount">0</span></button>
-        <button class="nav-link" data-view="focus"><span class="nav-icon">◷</span> Focus room</button>
-        <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span> Reports</button>
+        <button class="nav-link active" data-view="overview"><svg class="icon i-overview" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</button>
+        <button class="nav-link" data-view="tasks"><svg class="icon i-tasks" aria-hidden="true" viewBox="0 0 24 24"><path d="m2 6 2 2 4-5M11 6h10M2 16l2 2 4-5m3 3h10"/></svg>My tasks <span class="nav-count" id="navTaskCount">0</span></button>
+        <button class="nav-link" data-view="focus"><svg class="icon i-focus" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M10 1.5h4m-2 3v-3m0 7v5l3 2m3-9 2-2"/></svg>Focus room</button>
+        <button class="nav-link" data-view="reports"><svg class="icon i-reports" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>Reports</button>
       </nav>
-      <div class="sidebar-tip"><span class="tip-spark">✦</span><p class="tip-title">Focus room</p><p class="tip-copy">Choose a task and spend 25 minutes on it.</p><button id="tipFocus" class="tip-link">Open timer <span>→</span></button></div>
+      <section class="connect">
+        <h3>Let’s connect <span aria-hidden="true">↘</span></h3>
+        <div data-socials></div>
+      </section>
       <div class="sidebar-profile"><div class="avatar"></div><div><strong id="identity"></strong><span id="workspaceType"></span></div></div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
         <div class="breadcrumb">WORKSPACE <span>/</span> <strong id="breadcrumbCurrent">Overview</strong></div>
-        <div class="topbar-actions"><span class="today-label" id="todayLabel"></span><button class="icon-action" id="themeButton" aria-label="Toggle theme" title="Toggle theme">☼</button><button id="account" hidden class="button button-secondary">Account</button><button class="button button-secondary" id="exit">Sign out</button></div>
+        <div class="topbar-actions"><div class="date-stamp"><svg class="icon i-calendar" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg><span class="today-label" id="todayLabel"></span></div><button class="icon-action" id="themeButton" aria-label="Toggle theme" title="Toggle theme"><svg class="icon i-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 14A9.4 9.4 0 0 1 10 3 9.4 9.4 0 1 0 21 14Z"/></svg><svg class="icon i-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg></button><button id="account" hidden class="button button-secondary">Account</button><button class="button button-secondary" id="exit">Sign out</button></div>
       </header>
 
       <section class="page-view active" id="overviewView">
         <header class="hero">
           <svg id="landscape" viewBox="0 0 1200 260" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <span class="kicker">DAILY PLANNER</span>
-          <h1><span id="greeting">Welcome</span>.</h1>
+          <img class="skater" src="skater.svg" alt="" />
+          <span class="kicker">Daily planner</span>
+          <h1><span id="greeting">Welcome</span>!</h1>
           <p id="daily"></p>
           <button class="button" id="overviewAdd">＋ New task</button>
-          <select id="scene" aria-label="Landscape color"><option value="sunset">Sunset</option><option value="lagoon">Lagoon</option><option value="rose">Rose</option></select>
+          <select id="scene" aria-label="Choose banner style"><option value="skate">Freestyle</option><option value="sunset">Sunset</option><option value="lagoon">Lagoon</option><option value="rose">Rose</option></select>
         </header>
         <section class="metric-grid" aria-label="Productivity summary">
-          <article class="metric-card"><div class="metric-top"><span>Total tasks</span><span class="metric-icon violet">▤</span></div><strong id="metricTotal">0</strong><div class="metric-foot"><span class="metric-note">In your workspace</span></div></article>
-          <article class="metric-card"><div class="metric-top"><span>Completed</span><span class="metric-icon mint">✓</span></div><strong id="metricCompleted">0</strong><div class="metric-foot"><span class="metric-note" id="completionRate">0% completion rate</span></div></article>
-          <article class="metric-card"><div class="metric-top"><span>Focus time</span><span class="metric-icon blue">◷</span></div><strong id="metricFocus">0m</strong><div class="metric-foot"><span class="metric-note">Total recorded sessions</span></div></article>
-          <article class="metric-card"><div class="metric-top"><span>Overdue</span><span class="metric-icon amber">!</span></div><strong id="metricOverdue">0</strong><div class="metric-foot"><span class="metric-note">Tasks need attention</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Total tasks</span><span class="metric-icon violet"><svg class="icon i-tasks" aria-hidden="true" viewBox="0 0 24 24"><path d="m2 6 2 2 4-5M11 6h10M2 16l2 2 4-5m3 3h10"/></svg></span></div><strong id="metricTotal">0</strong><div class="metric-foot"><span class="metric-note">In your workspace</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Completed</span><span class="metric-icon mint"><svg class="icon i-done" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></svg></span></div><strong id="metricCompleted">0</strong><div class="metric-foot"><span class="metric-note" id="completionRate">0% completion rate</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Focus time</span><span class="metric-icon blue"><svg class="icon i-focus" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M10 1.5h4m-2 3v-3m0 7v5l3 2m3-9 2-2"/></svg></span></div><strong id="metricFocus">0m</strong><div class="metric-foot"><span class="metric-note">Total recorded sessions</span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Overdue</span><span class="metric-icon amber"><svg class="icon i-over" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4q2-3 4 0l8 14q1 3-2 3H4q-3 0-2-3Z M12 9v5m0 3v.15"/></svg></span></div><strong id="metricOverdue">0</strong><div class="metric-foot"><span class="metric-note">Tasks need attention</span></div></article>
         </section>
 
         <div class="overview-grid">
+          <section class="panel today-panel">
+            <div class="panel-heading"><div><p class="eyebrow">7-day planner</p><h2 id="planTitle">My day</h2></div><button class="text-button" data-go="tasks">All tasks →</button></div>
+            <div id="dates" role="group" aria-label="Select planning date"></div>
+            <div id="todayTaskList" class="compact-task-list">Loading tasks…</div>
+            <div class="starters" aria-label="Task starters"><button data-starter="Plan my day">☀ Plan day</button><button data-starter="Deep work">◎ Deep work</button><button data-starter="Review notes">✎ Review notes</button></div>
+            <button class="add-inline" id="todayAdd">＋ Add task for this day</button>
+          </section>
           <section class="panel focus-panel">
-            <div class="panel-heading"><div><p class="eyebrow">POMODORO TIMER</p><h2>Time to focus</h2></div><button data-go="focus" class="live-pill">Expand ↗</button></div>
+            <div class="panel-heading"><div><p class="eyebrow">Pomodoro</p><h2>Focus timer</h2></div><button data-go="focus" class="live-pill">Expand ↗</button></div>
             <div class="timer-layout">
               <div class="timer-column">
                 <div class="timer-modes" role="group" aria-label="Timer mode"><button class="mode-button active" data-mode="focus">Focus</button><button class="mode-button" data-mode="short">Short break</button><button class="mode-button" data-mode="long">Long break</button></div>
@@ -83,16 +107,8 @@
             <label class="goal-row">Daily focus goal <select id="goal"><option value="25">25 min</option><option value="50">50 min</option><option value="75">75 min</option><option value="100">100 min</option><option value="150">150 min</option><option value="200">200 min</option></select></label>
             <progress id="dailyBar" max="1" value="0" aria-label="Daily focus progress"></progress><div id="dailyTotal"></div>
           </section>
-
-          <section class="panel today-panel">
-            <div class="panel-heading"><div><p class="eyebrow">NEXT SEVEN DAYS</p><h2 id="planTitle">My day</h2></div><button class="text-button" data-go="tasks">All tasks →</button></div>
-            <div id="dates" role="group" aria-label="Select planning date"></div>
-            <div id="todayTaskList" class="compact-task-list">Loading tasks…</div>
-            <div class="starters" aria-label="Task starters"><button data-starter="Plan my day">☀ Plan day</button><button data-starter="Deep work">◎ Deep work</button><button data-starter="Review notes">✎ Review notes</button></div>
-            <button class="add-inline" id="todayAdd">＋ Add task for this day</button>
-          </section>
+          <section class="panel week-panel"><div class="panel-heading"><div><p class="eyebrow">FOCUS HISTORY</p><h2>Last seven days</h2></div><button class="text-button" data-go="reports">Detailed report <span>→</span></button></div><div class="week-chart" id="weekChart" aria-label="Focus minutes over the last seven days"></div></section>
         </div>
-        <section class="panel week-panel"><div class="panel-heading"><div><p class="eyebrow">FOCUS HISTORY</p><h2>Last seven days</h2></div><button class="text-button" data-go="reports">Detailed report <span>→</span></button></div><div class="week-chart" id="weekChart" aria-label="Focus minutes over the last seven days"></div></section>
       </section>
 
       <section class="page-view" id="tasksView">
@@ -113,12 +129,11 @@
       </section>
 
       <footer class="app-footer">
-        <div>Built by <strong>Aryan Sahu</strong> <span>✦</span> TaskFlow Pro</div>
-        <div class="footer-socials" aria-label="Creator links">
-          <a href="https://www.instagram.com/aryaan.saahu/?hl=en" target="_blank" rel="noopener noreferrer">Instagram (@aryaan.saahu)</a>
-          <span aria-hidden="true">·</span>
-          <a href="https://www.linkedin.com/in/aryannsahuu/" target="_blank" rel="noopener noreferrer">LinkedIn (Aryan Sahu)</a>
+        <div class="credit">
+          <span>Designed &amp; built by</span>
+          <h2>Aryan Sahu<span aria-hidden="true">✳</span></h2>
         </div>
+        <div data-socials></div>
       </footer>
     </main>
   </div>
