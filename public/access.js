@@ -1,7 +1,7 @@
 'use strict';
 
 const recoveryParams = new URLSearchParams(location.search);
-const emailProof = recoveryParams.get('mode') === 'signIn' && recoveryParams.get('oobCode');
+const emailProof = recoveryParams.get('recover') === '1' && recoveryParams.get('mode') === 'signIn' && recoveryParams.get('oobCode');
 if (emailProof) history.replaceState(null, '', location.pathname);
 
 function accessPost(path, data) {
@@ -69,7 +69,7 @@ function accountOptions(user) {
   };
 }
 
-function setupAccess() {
+function setupAccess(current) {
   const dialog = $('#recovery');
   const form = $('#recoveryForm');
   const status = $('#resetStatus');
@@ -100,7 +100,10 @@ function setupAccess() {
     $('#resetEmail').value = $('#email').value;
     dialog.showModal();
   };
-  dialog.onclose = () => form.reset();
+  dialog.onclose = () => {
+    form.reset();
+    if (current?.id && emailProof) location.reload();
+  };
   toggle.onclick = () => display(mode === 'email' ? 'code' : 'email');
   form.onsubmit = async event => {
     event.preventDefault();
@@ -110,16 +113,26 @@ function setupAccess() {
     try {
       if (mode === 'email') {
         await accessPost('/forgot', { email });
-        status.textContent = 'If your account exists, check your inbox and spam folder for the verification link.';
+        status.textContent = 'If your account exists, look for “Sign in to TaskFlow Pro” from noreply@taskflow-pro-f45d6.firebaseapp.com. Check Spam too. Open the link to set a new password.';
       } else {
         await accessPost('/reset', { email, password: $('#newPassword').value,
           ...(mode === 'link' ? { oobCode: emailProof } : { code: $('#resetCode').value.trim() }) });
+        resetChannel?.postMessage(email.toLowerCase());
+        if (current?.id) {
+          form.reset();
+          form.hidden = true;
+          $('#resetHeading').textContent = 'Password updated';
+          $('#resetInstructions').textContent = current.email === email.toLowerCase()
+            ? 'Close this window to sign in with your new password.'
+            : 'Your other workspace is still signed in. Close this window to return to it.';
+          return;
+        }
         dialog.close();
         if ($('#password').autocomplete === 'new-password') $('#switchAccess').click();
         $('#email').value = email;
         $('#password').value = '';
         $('#accessError').textContent = 'Password updated. Sign in with your new password.';
-        try { localStorage.setItem('taskflow_exit', String(Date.now())); } catch {}
+
       }
     } catch (err) { status.textContent = err.message; }
     finally { submit.disabled = toggle.disabled = false; }

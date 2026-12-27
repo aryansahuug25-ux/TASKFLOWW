@@ -23,6 +23,9 @@ test('accounts isolate concurrent tasks and sessions and revoke access on logout
       method, body: JSON.stringify(body), headers: { ...(cookie ? { cookie } : {}), 'Content-Type': 'application/json' }
     });
     if (['register', 'login', 'google'].includes(route) && response.ok) cookie = response.headers.get('set-cookie').split(';')[0];
+    if (route === 'reset' && response.ok && body.email === 'second@example.org') {
+      assert.equal(response.headers.get('set-cookie'), null);
+    }
     assert.equal(response.status, status);
     if (status !== 204) return response.json();
   };
@@ -96,8 +99,10 @@ test('accounts isolate concurrent tasks and sessions and revoke access on logout
       assert.equal(input.email, reset.email);
       return { ok: true };
     }
-    return { ok: input.oobCode === 'email-proof', json: async () => ({email: reset.email}) };
+    return { ok: input.oobCode === 'email-proof', json: async () => ({email: input.email}) };
   };
+  await api('reset', 'POST', { ...credentials, oobCode: 'email-proof' });
+  assert.equal((await api('tasks')).length, 11);
   await api('forgot', 'POST', { email: reset.email });
   await api('reset', 'POST', { ...reset, oobCode: 'expired' }, 400);
   await api('reset', 'POST', { ...reset, oobCode: 'email-proof' });

@@ -100,7 +100,10 @@ module.exports = function accounts(app, { file, readCollection, updateCollection
       return true;
     });
     if (!updated) return invalid(res);
-    res.clearCookie(key, cookie).json({ ok: true });
+    // A recovery email may open in a browser signed into a different workspace.
+    const pair = req.headers.cookie?.split(/;\s*/).find(v => v.startsWith(key + '='));
+    if (pair?.startsWith(key + '=' + digest(email) + '.')) res.clearCookie(key, cookie);
+    res.json({ ok: true });
   }));
 
   app.post(['/api/register', '/api/login'], limit, route(async (req, res) => {

@@ -499,9 +499,10 @@ async function boot() {
       submit.disabled = toggle.disabled = guest.disabled = false;
     }
   };
+  let current;
   try {
     if (location.protocol === 'file:') throw new Error();
-    const current = await request('/me', { signal: AbortSignal.timeout(8000) });
+    current = await request('/me', { signal: AbortSignal.timeout(8000) });
     if (current?.id && !emailProof) return openWorkspace(current);
     if (!emailProof && current !== null) throw new Error();
   } catch {
@@ -510,8 +511,13 @@ async function boot() {
     $('#google').disabled = $('#forgot').disabled = true;
   }
   $('#gate').hidden = false;
-  setupAccess();
+  setupAccess(current);
 }
+
+const resetChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('taskflow_reset') : null;
+if (resetChannel) resetChannel.onmessage = e => {
+  if (workspace && e.data === $('#identity').textContent) location.reload();
+};
 
 window.addEventListener('storage', e => {
   if (workspace && e.key === 'taskflow_exit') location.reload();
