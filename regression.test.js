@@ -235,3 +235,64 @@ test('assistant uses Gemini structured output when configured and falls back cle
   assert.equal(localPlan.model, 'potion-base-8M');
   assert.ok(Array.isArray(localPlan.steps) && localPlan.steps.length > 0);
 });
+
+test('assistant extract handles multimodal images and speak returns Gemini TTS audio', async t => {
+  const express = require('express');
+  const app = express();
+  app.use(express.json({ limit: '6mb' }));
+  const calls = [];
+  app.locals.geminiClient = {
+    interactions: {
+      create: async payload => {
+        calls.push(payload);
+        if (payload.model === 'gemini-3.8-flash-lite-tts') {
+          return { output_audio: { data: Buffer.from('fake-wav').toString('base64'), mime_type: 'audio/wav' } };
+        }
+        return {
+          output_text: JSON.stringify({
+            summary: 'Found 2 tasks on your whiteboard.',
+            tasks: [
+              { title: '1. Ship auth PR', priority: 'high', dueDate: '2027-01-02' },
+              { title: 'Email Prof Lee', priority: 'urgent-invalid', dueDate: 'not-a-date' }
+            ]
+          })
+        };
+      }
+    }
+  };
+  require('./assistant-api')(app);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/assistant/';
+
+  const extracted = await fetch(base + 'extract', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      today: '2027-01-01',
+      text: 'extra note',
+      image: { mimeType: 'image/jpeg', data: Buffer.from('img').toString('base64') }
+    })
+  });
+  assert.equal(extracted.status, 200);
+  const data = await extracted.json();
+  assert.equal(data.model, 'gemini-helium');
+  assert.equal(calls[0].input[0].type, 'image');
+  assert.deepEqual(data.tasks, [
+    { title: 'Ship auth PR', priority: 'high', dueDate: '2027-01-02' },
+    { title: 'Email Prof Lee', priority: 'medium', dueDate: '' }
+  ]);
+
+  const spoke = await fetch(base + 'speak', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: '25 min · Focus on your auth PR' })
+  });
+  assert.equal(spoke.status, 200);
+  const audio = await spoke.json();
+  assert.equal(audio.model, 'gemini-3.8-flash-lite-tts');
+  assert.equal(audio.mimeType, 'audio/wav');
+  assert.equal(Buffer.from(audio.audio, 'base64').toString(), 'fake-wav');
+  assert.equal(calls[1].generation_config.speech_config[0].voice, 'Kore');
+});

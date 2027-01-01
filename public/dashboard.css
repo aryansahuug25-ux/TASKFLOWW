@@ -393,8 +393,28 @@ body:not([data-scene=skate]) .hero .button{background:white;color:var(--ink)}
 #flowAnswer .rest-block strong{background:var(--lime)}
 #flowAnswer .time-block+span:not(.time-block){padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
 #flowSteps h3 {margin:17px 0 6px;font-size:20px}
-#draftSteps>div{margin-top:9px}
-#draftSteps textarea{font-size:14px;padding:9px 10px;line-height:1.4;min-height:44px;max-height:9em;field-sizing:content}
+#draftSteps>div{margin-top:9px;flex-wrap:wrap;align-items:flex-start}
+#draftSteps textarea{flex:1;min-width:180px;font-size:14px;padding:9px 10px;line-height:1.4;min-height:44px;max-height:9em;field-sizing:content}
+.step-meta{width:100%;display:flex;gap:8px;padding-left:26px;margin-top:2px}
+.step-meta select,.step-meta input[type=date]{font-size:12px;padding:5px 8px;border-radius:10px;border:1px solid var(--line);background:var(--tile);color:var(--ink)}
+.flow-dropzone{
+  width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:16px 12px;margin:12px 0 6px;border-radius:16px;
+  border:2px dashed var(--accent);background:var(--tile);color:var(--ink);
+  cursor:pointer;text-align:center;transition:background .15s,transform .15s
+}
+.flow-dropzone:hover,.flow-dropzone.dragging{background:var(--violet);transform:translateY(-1px)}
+.flow-dropzone span{font-size:24px;line-height:1}
+.flow-dropzone strong{font-size:14px}
+.flow-dropzone small{font-size:12px;color:var(--muted)}
+.flow-dropzone:hover small,.flow-dropzone.dragging small{color:var(--ink)}
+.flow-preview{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--tile)}
+.flow-preview img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.flow-preview button{margin-left:auto;font-size:12px;color:var(--danger);padding:6px 10px;border-radius:8px}
+.flow-preview button:hover{background:var(--surface)}
+.flow-voice-bar{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+#flowPanel #speakPlan{margin-top:0;width:fit-content;padding:8px 14px;font-size:13px;border-radius:12px}
+#flowAudio{width:100%;height:38px;border-radius:12px}
 #editRequest{margin-top:14px;font-size:14px;color:var(--accent)}
 #editRequest:hover{text-decoration:underline}
 #flowPanel .dialog-heading{position:sticky;top:-23px;z-index:1;background:var(--surface);padding:9px 0}

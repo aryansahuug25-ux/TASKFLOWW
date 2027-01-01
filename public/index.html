@@ -147,8 +147,21 @@
     <div class="flow-modes">
       <button data-plan="coach" aria-pressed="true">Plan my day</button>
       <button data-plan="breakdown" aria-pressed="false">Break it down</button>
+      <button data-plan="extract" aria-pressed="false">Snap &amp; Dump</button>
     </div>
     <form id="askFlow">
+      <div id="flowSnap" hidden>
+        <input id="flowImageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        <button type="button" id="flowDropzone" class="flow-dropzone">
+          <span aria-hidden="true">📸</span>
+          <strong>Drop, paste, or upload a photo</strong>
+          <small>Whiteboards, sticky notes, screenshots, syllabi</small>
+        </button>
+        <div id="flowImagePreview" class="flow-preview" hidden>
+          <img id="flowPreviewImg" alt="Uploaded task image preview">
+          <button type="button" id="clearFlowImage" aria-label="Remove image">Remove</button>
+        </div>
+      </div>
       <label class="form-label"><span id="flowLabel">What do you need help with?</span>
         <textarea id="flowInput" required maxlength="500" rows="3"></textarea>
       </label>
@@ -163,11 +176,15 @@
     <p id="flowStatus" role="status"></p>
     <div id="flowResult" hidden>
       <p id="flowAnswer"></p>
+      <div class="flow-voice-bar">
+        <button type="button" id="speakPlan" class="button button-secondary">🔊 Speak plan</button>
+        <audio id="flowAudio" controls hidden></audio>
+      </div>
       <form id="flowSteps">
         <h3>Review your steps</h3>
         <p class="flow-hint">Edit or uncheck any step. Each selected step becomes a separate task.</p>
         <div id="draftSteps"></div>
-        <label class="form-label">Due date for selected tasks<input id="stepDate" type="date"></label>
+        <label class="form-label"><span id="stepDateLabel">Due date for selected tasks</span><input id="stepDate" type="date"></label>
         <button class="button button-primary" id="applySteps">Add selected tasks</button>
       </form>
     </div>

@@ -29,11 +29,15 @@ app.use(require('helmet')({
     scriptSrc: ["'self'", 'https://www.gstatic.com', 'https://apis.google.com', 'https://accounts.google.com'],
     connectSrc: ["'self'", 'https://*.googleapis.com', 'https://www.gstatic.com', 'https://taskflow-pro-f45d6.firebaseapp.com'],
     frameSrc: ["'self'", 'https://taskflow-pro-f45d6.firebaseapp.com', 'https://accounts.google.com'],
+    imgSrc: ["'self'", 'blob:', 'data:'],
+    mediaSrc: ["'self'", 'blob:', 'data:'],
     frameAncestors: ["'none'"], objectSrc: ["'none'"], formAction: ["'self'"],
     upgradeInsecureRequests: process.env.VERCEL ? [] : null
   } }
 }));
-app.use(express.json({ limit: '100kb' }));
+const defaultJson = express.json({ limit: '100kb' });
+const extractJson = express.json({ limit: '6mb' });
+app.use((req, res, next) => req.path === '/api/assistant/extract' ? extractJson(req, res, next) : defaultJson(req, res, next));
 app.use(express.static(path.join(__dirname, 'public')));
 
 function parseCollection(raw) {

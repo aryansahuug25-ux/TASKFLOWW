@@ -54,6 +54,8 @@ function infer(prompt) {
 }
 
 const GEMINI_MODEL = 'gemini-helium';
+const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const GEMINI_SCHEMA = {
   type: 'object',
   properties: {
@@ -67,16 +69,46 @@ const GEMINI_SCHEMA = {
   required: ['intent', 'answer', 'steps']
 };
 
+const EXTRACT_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    tasks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+          dueDate: { type: 'string' }
+        },
+        required: ['title', 'priority', 'dueDate']
+      }
+    }
+  },
+  required: ['summary', 'tasks']
+};
+
 let geminiClient;
-function getGeminiClient(app) {
+let geminiBetaClient;
+function getGeminiClient(app, beta = false) {
   if (app?.locals?.geminiClient) return app.locals.geminiClient;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || !apiKey.trim()) return null;
+  const { GoogleGenAI } = require('@google/genai');
+  if (beta) {
+    if (!geminiBetaClient) {
+      geminiBetaClient = new GoogleGenAI({
+        apiKey: apiKey.trim(),
+        httpOptions: { apiVersion: 'v1beta', timeout: 20000 }
+      });
+    }
+    return geminiBetaClient;
+  }
   if (!geminiClient) {
-    const { GoogleGenAI } = require('@google/genai');
     geminiClient = new GoogleGenAI({
       apiKey: apiKey.trim(),
-      httpOptions: { timeout: 12000 }
+      httpOptions: { timeout: 15000 }
     });
   }
   return geminiClient;
@@ -149,6 +181,72 @@ async function generateWithGemini(client, mode, prompt, context) {
   return parseGeminiPlan(interaction.output_text, mode);
 }
 
+function parseExtractedTasks(raw) {
+  const parsed = JSON.parse(raw);
+  const summary = typeof parsed?.summary === 'string' ? parsed.summary.trim().slice(0, 400) : 'Extracted tasks ready to review.';
+  const rawTasks = Array.isArray(parsed?.tasks) ? parsed.tasks : [];
+  const tasks = rawTasks
+    .map(item => ({
+      title: typeof item?.title === 'string'
+        ? item.title.trim().replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').slice(0, 100)
+        : '',
+      priority: ['low', 'medium', 'high'].includes(item?.priority) ? item.priority : 'medium',
+      dueDate: typeof item?.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : ''
+    }))
+    .filter(item => item.title)
+    .slice(0, 6);
+  if (!tasks.length) throw new Error('No tasks extracted');
+  return { summary, tasks };
+}
+
+function localExtractFallback(text) {
+  const parts = String(text || '')
+    .split(/\r?\n|;|,(?=\s*[a-zA-Z])/g)
+    .map(item => item.trim().replace(/^\s*(?:[-*•\[\]xX]|\d+[.)])\s+/, '').slice(0, 100))
+    .filter(item => item.length >= 3)
+    .slice(0, 6);
+  return {
+    summary: parts.length
+      ? 'Split your notes into ' + parts.length + ' draft task' + (parts.length === 1 ? '.' : 's.') + ' Set GEMINI_API_KEY for image reading and smart priority/date detection.'
+      : 'Add a screenshot or paste notes to extract tasks.',
+    tasks: parts.map(title => ({
+      title,
+      priority: /\b(urgent|asap|critical|high|exam|deadline|today)\b/i.test(title) ? 'high' : 'medium',
+      dueDate: ''
+    }))
+  };
+}
+
+async function extractTasksWithGemini(client, { text, image, today }) {
+  const safeToday = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today)
+    ? today
+    : new Date().toISOString().slice(0, 10);
+  const input = [];
+  if (image) {
+    input.push({ type: 'image', data: image.data, mime_type: image.mimeType });
+  }
+  const promptText = text
+    ? `Today is ${safeToday}. Extract 1 to 6 actionable tasks from the following input (and attached image if present). Infer priority (low, medium, high) and dueDate (YYYY-MM-DD relative to today, or empty string if unclear).\n\nNotes:\n${text}`
+    : `Today is ${safeToday}. Read the attached image (whiteboard, sticky note, screenshot, handwritten list, syllabus, or message) and extract 1 to 6 actionable tasks. Infer priority (low, medium, high) and dueDate (YYYY-MM-DD relative to today, or empty string if unclear).`;
+  input.push({ type: 'text', text: promptText });
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction:
+      'You are Ask Flow Snap & Dump inside TaskFlow Pro. ' +
+      'Extract concrete, concise tasks (each title under 100 characters, no bullet or numbering prefix). ' +
+      'Keep summary to one short helpful sentence.',
+    input,
+    store: false,
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: EXTRACT_SCHEMA
+    }
+  });
+  return parseExtractedTasks(interaction.output_text);
+}
+
 function registerAssistant(app) {
   app.post('/api/assistant', async (req,res) => {
     const { mode, prompt, context } = req.body;
@@ -171,6 +269,89 @@ function registerAssistant(app) {
     const label = infer(cleanPrompt);
     const plan = planner.plan(mode, cleanPrompt, {}, label);
     res.json({ ...plan, model:'potion-base-8M', intent:label });
+  });
+
+  app.post('/api/assistant/extract', async (req, res) => {
+    const { text = '', image = null, today = '' } = req.body || {};
+    if (typeof text !== 'string' || text.length > 2000) {
+      return res.status(400).json({ error: 'Notes must be text up to 2,000 characters.' });
+    }
+    let cleanImage = null;
+    if (image !== null) {
+      if (typeof image !== 'object' || !ALLOWED_IMAGE_TYPES.has(image.mimeType) ||
+          typeof image.data !== 'string' || !image.data.length || image.data.length > 5_200_000) {
+        return res.status(400).json({ error: 'Upload a JPEG, PNG, or WebP image under 4 MB.' });
+      }
+      cleanImage = { mimeType: image.mimeType, data: image.data };
+    }
+    const cleanText = text.trim();
+    if (!cleanText && !cleanImage) {
+      return res.status(400).json({ error: 'Drop a screenshot or paste some notes first.' });
+    }
+
+    const client = getGeminiClient(app);
+    if (client) {
+      try {
+        const extracted = await extractTasksWithGemini(client, { text: cleanText, image: cleanImage, today });
+        return res.json({ ...extracted, model: GEMINI_MODEL });
+      } catch (error) {
+        console.warn('Gemini extract fallback:', error?.name || 'Error');
+      }
+    }
+
+    if (cleanImage && !cleanText) {
+      return res.status(503).json({
+        error: 'Reading images requires GEMINI_API_KEY on the server. Paste notes instead or add your API key.'
+      });
+    }
+    return res.json({ ...localExtractFallback(cleanText), model: 'local-parser' });
+  });
+
+  app.post('/api/assistant/speak', async (req, res) => {
+    const { text } = req.body || {};
+    if (typeof text !== 'string' || !text.trim()) {
+      return res.status(400).json({ error: 'Nothing to read aloud.' });
+    }
+    const spoken = text
+      .replace(/·/g, ' — ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 900);
+    const client = getGeminiClient(app, true);
+    if (!client) {
+      return res.status(503).json({ error: 'Gemini TTS requires GEMINI_API_KEY.', fallback: true });
+    }
+    try {
+      const interaction = await client.interactions.create({
+        model: GEMINI_TTS_MODEL,
+        input: [{
+          type: 'user_input',
+          content: [{
+            type: 'text',
+            text: spoken,
+            annotations: [{
+              type: 'speech_metadata',
+              style: 'warm, upbeat, and concise productivity coach'
+            }]
+          }]
+        }],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [{ voice: 'Kore' }]
+        }
+      });
+      if (!interaction.output_audio?.data) {
+        throw new Error('Missing audio payload');
+      }
+      return res.json({
+        audio: interaction.output_audio.data,
+        mimeType: interaction.output_audio.mime_type || 'audio/wav',
+        model: GEMINI_TTS_MODEL
+      });
+    } catch (error) {
+      console.warn('Gemini TTS fallback:', error?.name || 'Error');
+      return res.status(503).json({ error: 'Voice briefing unavailable right now.', fallback: true });
+    }
   });
 }
 

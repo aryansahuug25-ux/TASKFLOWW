@@ -7,7 +7,8 @@ A full-stack productivity dashboard built with semantic HTML, modern CSS, vanill
 ## Features
 
 ### Ask Flow
-- Use **Plan my day** for coaching or **Break it down** for editable steps. You can also start from a task. Only checked steps are saved, after you review them.
+- Use **Plan my day** for coaching, **Break it down** for editable steps, or **Snap & Dump** to drop/paste a whiteboard photo, sticky note, screenshot, or messy brain dump and extract tasks with suggested priorities and due dates. Only checked steps are saved, after you review them.
+- Click **Speak plan** on any Ask Flow result to hear an expressive audio briefing generated with **Gemini 3.8 Flash-Lite TTS (`gemini-3.8-flash-lite-tts`)** (with browser speech fallback when `GEMINI_API_KEY` is unset).
 - When `GEMINI_API_KEY` is configured on the server, signed-in requests use **Gemini (`gemini-helium`)** via the `@google/genai` Interactions API with structured JSON output (`store: false`). In **Plan my day** (`coach`) mode, a compact workspace summary (focus minutes vs goal, open/overdue counts, and up to five top tasks) is included so coaching reflects your real priorities.
 - Without `GEMINI_API_KEY` (or if a Gemini request fails), the server falls back automatically to [MinishLab Potion 8M](https://huggingface.co/minishlab/potion-base-8M). Guest mode and the on-device switch use the local classifier directly.
 - Try **Plan my next 45 minutes** after adding two tasks. The coach uses 25 minutes for the first, a five-minute break, then 15 minutes for the second.
