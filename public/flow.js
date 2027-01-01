@@ -14,9 +14,9 @@ function setupFlow() {
 
   function privacy() {
     $('#aiPrivacy').textContent = !cloud.checked
-      ? 'On-device suggestions use a small text classifier and planning templates. ' + (workspace ? 'Your question stays here.' : 'Sign in for semantic matching.')
-      : 'TaskFlow’s own language model matches your request to a plan.' +
-        ' It receives only your question. Task ranking and progress are calculated in this browser.';
+      ? 'On-device suggestions use a small text classifier and planning templates. ' + (workspace ? 'Your question stays here.' : 'Sign in for AI planning.')
+      : 'TaskFlow AI uses Gemini (with an on-device fallback) to tailor your plan. ' +
+        'For coaching, a compact summary of your open tasks and focus progress is included.';
   }
   function resetOutput() {
     generation++;
@@ -126,10 +126,13 @@ function setupFlow() {
     submit.disabled = true;
     status.textContent = 'Working on your plan…';
     try {
-      const plan = await accessPost('/assistant',{mode,prompt});
+      const payload = mode === 'coach' ? { mode, prompt, context: stats } : { mode, prompt };
+      const plan = await accessPost('/assistant', payload);
       if (ticket !== generation) return;
-      const result = mode === 'coach' ? FlowPlanner.plan(mode,prompt,stats,plan.intent) : plan;
-      show(result,'TaskFlow AI · '+plan.intent.charAt(0).toUpperCase()+plan.intent.slice(1));
+      const isGemini = plan.model === 'gemini-helium';
+      const result = !isGemini && mode === 'coach' ? FlowPlanner.plan(mode, prompt, stats, plan.intent) : plan;
+      const label = plan.intent ? plan.intent.charAt(0).toUpperCase() + plan.intent.slice(1) : 'Plan';
+      show(result, isGemini ? 'TaskFlow AI · Gemini · ' + label : 'TaskFlow AI · ' + label);
     } catch (err) {
       if (ticket === generation) show(FlowPlanner.plan(mode,prompt,stats),err.message + ' Showing on-device suggestions.');
     } finally {

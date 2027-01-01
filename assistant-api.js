@@ -53,16 +53,123 @@ function infer(prompt) {
   return planner.classify(prompt,predict(prompt));
 }
 
+const GEMINI_MODEL = 'gemini-helium';
+const GEMINI_SCHEMA = {
+  type: 'object',
+  properties: {
+    intent: { type: 'string' },
+    answer: { type: 'string' },
+    steps: {
+      type: 'array',
+      items: { type: 'string' }
+    }
+  },
+  required: ['intent', 'answer', 'steps']
+};
+
+let geminiClient;
+function getGeminiClient(app) {
+  if (app?.locals?.geminiClient) return app.locals.geminiClient;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || !apiKey.trim()) return null;
+  if (!geminiClient) {
+    const { GoogleGenAI } = require('@google/genai');
+    geminiClient = new GoogleGenAI({
+      apiKey: apiKey.trim(),
+      httpOptions: { timeout: 12000 }
+    });
+  }
+  return geminiClient;
+}
+
+function sanitizeContext(context) {
+  if (!context || typeof context !== 'object' || Array.isArray(context)) return null;
+  const num = (value, max) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(max, Math.round(Number(value)))) : 0;
+  const top = Array.isArray(context.top) ? context.top.slice(0, 5).map(task => ({
+    title: typeof task?.title === 'string' ? task.title.trim().slice(0, 100) : '',
+    priority: ['low', 'medium', 'high'].includes(task?.priority) ? task.priority : 'medium',
+    dueDate: typeof task?.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate) ? task.dueDate : ''
+  })).filter(task => task.title) : [];
+  return {
+    today: typeof context.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(context.today) ? context.today : '',
+    goal: num(context.goal, 720),
+    minutes: num(context.minutes, 1440),
+    open: num(context.open, 500),
+    overdue: num(context.overdue, 500),
+    top
+  };
+}
+
+function parseGeminiPlan(raw, mode) {
+  const parsed = JSON.parse(raw);
+  const answer = typeof parsed?.answer === 'string' ? parsed.answer.trim().slice(0, 1200) : '';
+  if (!answer) throw new Error('Empty Gemini response');
+  const rawSteps = Array.isArray(parsed.steps) ? parsed.steps : [];
+  const steps = rawSteps
+    .filter(item => typeof item === 'string')
+    .map(item => item.trim().replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').slice(0, 100))
+    .filter(Boolean)
+    .slice(0, 6);
+  const rawIntent = typeof parsed.intent === 'string' ? parsed.intent.trim().toLowerCase() : '';
+  const intent = /^[a-z]{2,20}$/.test(rawIntent) ? rawIntent : (mode === 'coach' ? 'coach' : 'plan');
+  return { answer, steps, intent };
+}
+
+async function generateWithGemini(client, mode, prompt, context) {
+  const instruction = mode === 'breakdown'
+    ? 'You are Ask Flow, a concise productivity planner inside TaskFlow Pro. ' +
+      'Break the user goal or task into 3 to 6 concrete, immediately actionable steps. ' +
+      'Each step must be under 100 characters with no bullet or numbering prefix. ' +
+      'In answer, write a short encouraging opening line. If the user specifies a time budget, ' +
+      'add time-block lines formatted exactly as "25 min · Action" and "5 min · Take a screen break". ' +
+      'Set intent to one short lowercase word.'
+    : 'You are Ask Flow, a concise productivity coach inside TaskFlow Pro. ' +
+      'Give practical, realistic advice grounded in the user question and optional workspace snapshot. ' +
+      'If the user mentions a time budget, include time-block lines formatted exactly as "25 min · Action" ' +
+      'and "5 min · Take a screen break". Include 0 to 5 concise actionable steps (each under 100 characters, ' +
+      'no numbering prefix) only when creating tasks would help; otherwise return an empty steps array. ' +
+      'Set intent to one short lowercase word.';
+
+  const userInput = context
+    ? `Request: ${prompt}\n\nWorkspace snapshot: ${JSON.stringify(context)}`
+    : prompt;
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction: instruction,
+    input: userInput,
+    store: false,
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: GEMINI_SCHEMA
+    }
+  });
+
+  return parseGeminiPlan(interaction.output_text, mode);
+}
+
 function registerAssistant(app) {
-  app.post('/api/assistant', (req,res) => {
-    const { mode, prompt } = req.body;
+  app.post('/api/assistant', async (req,res) => {
+    const { mode, prompt, context } = req.body;
     if (!['breakdown','coach'].includes(mode) || typeof prompt !== 'string' ||
         !prompt.trim() || prompt.length > 500) {
       return res.status(400).json({ error:'Enter a task or question up to 500 characters.' });
     }
-    // Only the prompt is encoded. Workspace ranking stays in the browser.
-    const label = infer(prompt);
-    const plan = planner.plan(mode,prompt.trim(),{},label);
+    const cleanPrompt = prompt.trim();
+    const client = getGeminiClient(app);
+    if (client) {
+      try {
+        const cleanContext = mode === 'coach' ? sanitizeContext(context) : null;
+        const plan = await generateWithGemini(client, mode, cleanPrompt, cleanContext);
+        return res.json({ ...plan, model: GEMINI_MODEL });
+      } catch (error) {
+        console.warn('Gemini assistant fallback:', error?.name || 'Error');
+      }
+    }
+    // Fallback to the local quantized retrieval model.
+    const label = infer(cleanPrompt);
+    const plan = planner.plan(mode, cleanPrompt, {}, label);
     res.json({ ...plan, model:'potion-base-8M', intent:label });
   });
 }

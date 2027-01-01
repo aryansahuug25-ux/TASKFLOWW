@@ -8,8 +8,8 @@ A full-stack productivity dashboard built with semantic HTML, modern CSS, vanill
 
 ### Ask Flow
 - Use **Plan my day** for coaching or **Break it down** for editable steps. You can also start from a task. Only checked steps are saved, after you review them.
-- Signed-in requests run on the TaskFlow server using [MinishLab Potion 8M](https://huggingface.co/minishlab/potion-base-8M). Only the entered prompt and mode are sent. Task ranking, deadlines, focus totals and time budgets are combined in the browser. Guest mode, the on-device switch and a server outage use the local classifier.
-- The server tokenizes with WordPiece, pools 256-dimensional embeddings and combines cosine similarity with character trigram matches. The three closest examples vote on a workflow. The planner then builds an editable checklist or time budget from curated actions. This is a retrieval-based assistant for English productivity requests. It does not generate open-ended chat.
+- When `GEMINI_API_KEY` is configured on the server, signed-in requests use **Gemini (`gemini-helium`)** via the `@google/genai` Interactions API with structured JSON output (`store: false`). In **Plan my day** (`coach`) mode, a compact workspace summary (focus minutes vs goal, open/overdue counts, and up to five top tasks) is included so coaching reflects your real priorities.
+- Without `GEMINI_API_KEY` (or if a Gemini request fails), the server falls back automatically to [MinishLab Potion 8M](https://huggingface.co/minishlab/potion-base-8M). Guest mode and the on-device switch use the local classifier directly.
 - Try **Plan my next 45 minutes** after adding two tasks. The coach uses 25 minutes for the first, a five-minute break, then 15 minutes for the second.
 
 ### Cross-device sync

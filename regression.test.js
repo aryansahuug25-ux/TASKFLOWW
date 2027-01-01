@@ -178,3 +178,60 @@ test('Redis retries a conflicting create against the latest snapshot', async t =
   assert.equal(attempts, 2);
   assert.deepEqual(JSON.parse(records.get([...records.keys()].find(k => k.includes('tasks-')))).map(item => item.title), ['another writer', 'new']);
 });
+
+test('assistant uses Gemini structured output when configured and falls back cleanly on error', async t => {
+  const express = require('express');
+  const app = express();
+  app.use(express.json());
+  let captured = null;
+  let shouldFail = false;
+  app.locals.geminiClient = {
+    interactions: {
+      create: async payload => {
+        captured = payload;
+        if (shouldFail) throw new Error('boom');
+        return {
+          output_text: JSON.stringify({
+            intent: 'Study',
+            answer: '25 min · Review chapter 3\n5 min · Take a screen break',
+            steps: ['1. Summarize key formulas', '- Solve two practice problems', '']
+          })
+        };
+      }
+    }
+  };
+  require('./assistant-api')(app);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/assistant';
+
+  const ok = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'coach',
+      prompt: 'Plan my next 30 minutes',
+      context: { today: '2027-01-01', goal: 50, minutes: 20, open: 2, overdue: 1, top: [{ title: 'Chapter 3', priority: 'high', dueDate: '2027-01-01' }] }
+    })
+  });
+  assert.equal(ok.status, 200);
+  const plan = await ok.json();
+  assert.equal(plan.model, 'gemini-helium');
+  assert.equal(plan.intent, 'study');
+  assert.equal(captured.model, 'gemini-helium');
+  assert.equal(captured.store, false);
+  assert.equal(captured.response_format.mime_type, 'application/json');
+  assert.deepEqual(plan.steps, ['Summarize key formulas', 'Solve two practice problems']);
+
+  shouldFail = true;
+  const fallback = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'breakdown', prompt: 'Prepare for a coding interview' })
+  });
+  assert.equal(fallback.status, 200);
+  const localPlan = await fallback.json();
+  assert.equal(localPlan.model, 'potion-base-8M');
+  assert.ok(Array.isArray(localPlan.steps) && localPlan.steps.length > 0);
+});
